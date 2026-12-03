@@ -1,0 +1,34 @@
+name: Experiment
+description: Test a new idea for weather features, models, calibration, or decision evaluation
+labels: ["experiment"]
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: What meteorological or statistical signal do you expect, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Experiment design
+      description: Which cities, timeframes, tasks (temp/rain), and horizons are compared against current config?
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Methodology checklist
+      options:
+        - label: Evaluate and select using the design period only (before `holdout_start`)
+          required: true
+        - label: Compare against both Persistence and Climatology baselines
+          required: true
+        - label: Record the number of configurations tried
+          required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Results (fill in when done)
+      description: Design-period tables/charts with commentary. Negative results are valuable too.
