@@ -1,0 +1,129 @@
+"""End-to-end weather pipeline: data -> features -> walk-forward -> metrics (owned by Member 1).
+
+Usage:
+    python -m meteo.pipeline --city hanoi --tf 1d --task rain
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from meteo.contracts import TASKS, TIMEFRAMES
+from meteo.data import load_weather
+from meteo.features import build_features
+from meteo.labels import make_dataset
+from meteo.metrics import classification_metrics, regression_metrics
+from meteo.models import MODEL_NAMES
+from meteo.validation import WalkForwardResult, run_walk_forward
+
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS_DIR = ROOT / "results"
+
+
+def load_config(path: Path = ROOT / "config.yaml") -> dict:
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+@dataclass
+class Experiment:
+    model: str
+    task: str
+    wf: WalkForwardResult
+    metrics: dict[str, float]
+
+
+def run_experiment(
+    weather: pd.DataFrame,
+    timeframe: str,
+    task: str,
+    model: str,
+    cfg: dict,
+    horizon: int | None = None,
+    baseline_preds: pd.Series | None = None,
+) -> Experiment:
+    horizon = cfg["horizons"][timeframe] if horizon is None else horizon
+    rain_thr = float(cfg.get("rain_threshold_mm", 1.0))
+    prob_thr = float(cfg.get("prob_threshold", 0.5))
+    wf_cfg = cfg["walk_forward"]
+
+    X, y, _ = make_dataset(build_features(weather), weather, task=task, horizon=horizon, rain_threshold_mm=rain_thr)
+    wf = run_walk_forward(
+        model_name=model,
+        task=task,
+        X=X,
+        y=y,
+        train_min=wf_cfg["train_min"][timeframe],
+        test_size=wf_cfg["test_size"][timeframe],
+        gap=max(wf_cfg["gap"], horizon),
+        prob_threshold=prob_thr,
+        rain_threshold_mm=rain_thr,
+    )
+    p = wf.predictions
+    if task == "rain":
+        metrics = classification_metrics(p["y_true"], p["proba"], threshold=prob_thr, baseline_proba=baseline_preds)
+    else:
+        metrics = regression_metrics(p["y_true"], p["y_pred"], baseline_pred=baseline_preds)
+    return Experiment(model=model, task=task, wf=wf, metrics={"model": model, **metrics})
+
+
+def run_all(
+    city: str,
+    timeframe: str,
+    task: str,
+    cfg: dict,
+    horizon: int | None = None,
+    models: tuple[str, ...] | None = None,
+    refresh: bool = False,
+) -> tuple[pd.DataFrame, dict[str, Experiment]]:
+    weather = load_weather(city, cfg, timeframe=timeframe, refresh=refresh)
+    chosen_models = models if models is not None else MODEL_NAMES[task]
+
+    # Run climatology first so all other models get Skill Score relative to climatology.
+    exps: dict[str, Experiment] = {}
+    clim_series: pd.Series | None = None
+    if "climatology" in chosen_models:
+        clim_exp = run_experiment(weather, timeframe, task, "climatology", cfg, horizon=horizon)
+        exps["climatology"] = clim_exp
+        clim_series = clim_exp.wf.predictions["proba"] if task == "rain" else clim_exp.wf.predictions["y_pred"]
+
+    for m in chosen_models:
+        if m == "climatology":
+            continue
+        exps[m] = run_experiment(weather, timeframe, task, m, cfg, horizon=horizon, baseline_preds=clim_series)
+
+    ordered = [exps[m].metrics for m in chosen_models]
+    return pd.DataFrame(ordered).set_index("model"), exps
+
+
+def main() -> None:
+    cfg = load_config()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--city", default=next(iter(cfg["cities"])), choices=list(cfg["cities"]))
+    ap.add_argument("--tf", default=cfg["timeframes"][0], choices=list(TIMEFRAMES))
+    ap.add_argument("--task", default=cfg["tasks"][0], choices=list(TASKS))
+    ap.add_argument("--horizon", type=int, default=None)
+    ap.add_argument("--models", nargs="+", default=None, help="Subset of models to run")
+    ap.add_argument("--refresh", action="store_true", help="Re-download weather data, ignoring Parquet cache")
+    args = ap.parse_args()
+
+    models = tuple(args.models) if args.models else None
+    summary, exps = run_all(args.city, args.tf, args.task, cfg, horizon=args.horizon, models=models, refresh=args.refresh)
+    print(f"\n{args.city} · {args.tf} · task={args.task}\n")
+    print(summary.round(4))
+
+    RESULTS_DIR.mkdir(exist_ok=True)
+    tag = f"{args.city}_{args.tf}_{args.task}"
+    summary.to_csv(RESULTS_DIR / f"{tag}_summary.csv")
+    for name, exp in exps.items():
+        exp.wf.predictions.to_csv(RESULTS_DIR / f"{tag}_{name}_predictions.csv")
+    print(f"\nSaved results to {RESULTS_DIR}/{tag}_*.csv")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,39 @@
+data_source: open-meteo
+cities:
+  hanoi:
+    name: Hanoi
+    lat: 21.0285
+    lon: 105.8542
+    timezone: Asia/Bangkok
+  danang:
+    name: Da Nang
+    lat: 16.0544
+    lon: 108.2022
+    timezone: Asia/Bangkok
+  hcmc:
+    name: Ho Chi Minh City
+    lat: 10.8231
+    lon: 106.6297
+    timezone: Asia/Bangkok
+  dalat:
+    name: Da Lat
+    lat: 11.9404
+    lon: 108.4583
+    timezone: Asia/Bangkok
+
+timeframes: [1d, 1h]
+since: "2016-01-01"
+holdout_start: "2025-01-01"  # data from here on is holdout: never use it for selection
+
+tasks: [temp, rain]
+horizons:
+  1d: 1                      # +1 day ahead by default
+  1h: 24                     # +24 hours ahead by default
+rain_threshold_mm: 1.0       # binary rain label: precipitation > 1.0 mm
+prob_threshold: 0.5          # default rain probability threshold
+cost_loss_ratios: [0.1, 0.2, 0.3, 0.5]  # decision evaluation C/L ratios
+
+walk_forward:
+  train_min: {1d: 1095, 1h: 26280}   # minimum training bars (~3 full annual cycles)
+  test_size: {1d: 90, 1h: 2160}      # bars per test fold (~3 months)
+  gap: 1                             # minimum embargo between train and test
