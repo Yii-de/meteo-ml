@@ -24,7 +24,7 @@ def walk_forward_splits(n: int, train_min: int, test_size: int, gap: int = 1):
 @dataclass
 class WalkForwardResult:
     predictions: pd.DataFrame  # time index: y_true, y_pred (and proba for 'rain'), fold
-    folds: pd.DataFrame        # per-fold diagnostics
+    folds: pd.DataFrame  # per-fold diagnostics
     importance: pd.Series | None = field(default=None)
 
 

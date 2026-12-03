@@ -113,7 +113,9 @@ def main() -> None:
     args = ap.parse_args()
 
     models = tuple(args.models) if args.models else None
-    summary, exps = run_all(args.city, args.tf, args.task, cfg, horizon=args.horizon, models=models, refresh=args.refresh)
+    summary, exps = run_all(
+        args.city, args.tf, args.task, cfg, horizon=args.horizon, models=models, refresh=args.refresh
+    )
     print(f"\n{args.city} · {args.tf} · task={args.task}\n")
     print(summary.round(4))
 
