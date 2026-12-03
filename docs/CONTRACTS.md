@@ -18,10 +18,17 @@ Mọi hàm tải dữ liệu (`load_weather`, `fetch_weather`) trả về `pd.Da
 
 ## 2. Feature & Label Contract (`meteo.features`, `meteo.labels`)
 
-- `build_features(df: pd.DataFrame) -> pd.DataFrame`
+- `build_features(df: pd.DataFrame, *, cross_city=None, rain_threshold_mm=1.0, timeframe=None) -> pd.DataFrame`
   - **Bắt buộc causal**: tại thời điểm `t`, chỉ dùng dữ liệu $\le t$ (phải qua `test_features_do_not_use_future_data`).
-  - Giữ nguyên `df.index`; các dòng warm-up đầu chuỗi được phép chứa `NaN`.
+  - Giữ nguyên `df.index`; các dòng warm-up đầu chuỗi được phép chứa `NaN` (hiện tại 15 bar với `1d`, 36 bar với `1h`).
   - Bắt buộc giữ `temp_lag0` và `precip_lag0` vì `PersistenceRegressor` / `PersistenceClassifier` đọc trực tiếp 2 cột này.
+  - Không có cột nào toàn `NaN`, và `inf` luôn được chuyển thành `NaN`.
+  - Cửa sổ rolling tự chọn theo timeframe suy ra từ khoảng cách index: `1d -> (3, 7, 14, 30)` bar,
+    `1h -> (3, 6, 12, 24, 72)` bar. Truyền `timeframe=` để ép thủ công.
+  - `cross_city={"danang": df_danang, ...}` (tùy chọn) thêm các cột `x_{city}_*` lấy từ **bar gần nhất `<= t`**
+    của thành phố lân cận (`reindex(..., method="ffill")`). Mặc định tắt nên pipeline một thành phố giữ nguyên schema.
+- `forward_temp(temp, horizon)` / `rain_label(precip, threshold_mm, horizon)` / `forward_precip_sum(precip, horizon)`
+  - `horizon >= 1` (bắt buộc); `horizon <= 0` sẽ raise `ValueError` vì nhãn sẽ chứa chính bar đang quan sát.
 - `make_dataset(features, weather, task, horizon, rain_threshold_mm) -> tuple[X, y, current_obs]`
   - Trả về `X` (không `NaN`), `y` (`float` cho `task="temp"`, `int {0, 1}` cho `task="rain"`), và `current_obs`.
 
