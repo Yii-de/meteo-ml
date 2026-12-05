@@ -97,6 +97,111 @@ def validate_weather_frame(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[:, list(WEATHER_COLUMNS)].sort_index().astype(float)
 
 
+#: Physically plausible range per variable and timeframe; values outside become NaN.
+PHYSICAL_BOUNDS: dict[str, dict[str, tuple[float, float]]] = {
+    "1d": {
+        "temp": (-60.0, 60.0),
+        "humidity": (0.0, 100.0),
+        "dew_point": (-80.0, 40.0),
+        "pressure": (500.0, 1100.0),
+        "precip": (0.0, 1000.0),
+        "wind_speed": (0.0, 250.0),
+        "wind_dir": (0.0, 360.0),
+        "radiation": (0.0, 50.0),  # MJ/m^2 per day
+    },
+    "1h": {
+        "temp": (-60.0, 60.0),
+        "humidity": (0.0, 100.0),
+        "dew_point": (-80.0, 40.0),
+        "pressure": (500.0, 1100.0),
+        "precip": (0.0, 300.0),
+        "wind_speed": (0.0, 400.0),
+        "wind_dir": (0.0, 360.0),
+        "radiation": (0.0, 1500.0),  # W/m^2
+    },
+}
+
+#: Slowly varying state variables that may be forward-filled across short gaps.
+#: Precipitation and radiation are never filled: a missing rain bar is not "same as before".
+FILLABLE_COLUMNS: tuple[str, ...] = ("temp", "humidity", "dew_point", "pressure", "wind_speed", "wind_dir")
+DEFAULT_MAX_FFILL: dict[str, int] = {"1d": 1, "1h": 3}
+
+
+def quality_control(
+    df: pd.DataFrame,
+    timeframe: str,
+    max_ffill: int | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Causal quality control: regular time grid, physical bounds, dew point <= temperature, short gap fill.
+
+    Every rule is either point-wise or uses only past bars (forward fill), so applying QC to the whole
+    history never lets a future observation change a past value. Returns the cleaned frame and a per-column
+    report (`out_of_range`, `dew_point_capped`, `filled`, `remaining_nan`); `report.attrs["bars_inserted"]`
+    counts timestamps added to make the grid regular.
+    """
+    if timeframe not in PHYSICAL_BOUNDS:
+        raise ValueError(f"Unsupported timeframe: {timeframe}. Expected '1d' or '1h'.")
+    limit = DEFAULT_MAX_FFILL[timeframe] if max_ffill is None else max_ffill
+    out = df.copy()
+    report = pd.DataFrame(0, index=list(out.columns), columns=["out_of_range", "dew_point_capped", "filled"])
+
+    # 1. Regular grid: absent bars become explicit NaN rows so shift/rolling count real time steps.
+    bars_inserted = 0
+    if len(out) > 1:
+        grid = pd.date_range(out.index[0], out.index[-1], freq="D" if timeframe == "1d" else "h")
+        bars_inserted = len(grid.difference(out.index))
+        out = out.reindex(grid)
+        out.index.name = df.index.name
+
+    # 2. Physical bounds (wind_dir 360 is the same as 0).
+    if "wind_dir" in out:
+        out["wind_dir"] = out["wind_dir"] % 360.0
+    for col, (lo, hi) in PHYSICAL_BOUNDS[timeframe].items():
+        if col not in out:
+            continue
+        bad = (out[col] < lo) | (out[col] > hi)
+        report.loc[col, "out_of_range"] = int(bad.sum())
+        out.loc[bad, col] = float("nan")
+
+    # 3. Dew point cannot exceed air temperature (supersaturation is a rounding artefact).
+    if {"temp", "dew_point"} <= set(out.columns):
+        over = out["dew_point"] > out["temp"]
+        report.loc["dew_point", "dew_point_capped"] = int(over.sum())
+        out.loc[over, "dew_point"] = out.loc[over, "temp"]
+
+    # 4. Causal forward fill of short gaps in slowly varying state variables.
+    if limit > 0:
+        for col in FILLABLE_COLUMNS:
+            if col not in out:
+                continue
+            before = out[col].isna()
+            out[col] = out[col].ffill(limit=limit)
+            report.loc[col, "filled"] = int((before & out[col].notna()).sum())
+
+    report["remaining_nan"] = out.isna().sum().reindex(report.index).astype(int)
+    report.attrs["bars_inserted"] = bars_inserted
+    return out, report
+
+
+def log_quality(report: pd.DataFrame, city: str, timeframe: str) -> None:
+    """Warn about every QC action taken for one city/timeframe."""
+    inserted = report.attrs.get("bars_inserted", 0)
+    if inserted:
+        logger.warning("%s/%s: QC inserted %d absent bars as NaN", city, timeframe, inserted)
+    for col, r in report.iterrows():
+        if r[["out_of_range", "dew_point_capped", "filled", "remaining_nan"]].any():
+            logger.warning(
+                "%s/%s: QC %s -> out_of_range=%d dew_point_capped=%d filled=%d remaining_nan=%d",
+                city,
+                timeframe,
+                col,
+                r["out_of_range"],
+                r["dew_point_capped"],
+                r["filled"],
+                r["remaining_nan"],
+            )
+
+
 def missing_report(df: pd.DataFrame) -> pd.DataFrame:
     """Per-column NaN count, NaN fraction, and longest run of consecutive NaN bars."""
     rows = {}
@@ -235,24 +340,33 @@ def load_weather(
     cfg: dict,
     timeframe: str = "1d",
     refresh: bool = False,
+    clean: bool = True,
 ) -> pd.DataFrame:
-    """Read cached Parquet for `city` and `timeframe`, or fetch from Open-Meteo if absent."""
+    """Read cached Parquet for `city` and `timeframe` (fetching it if absent) and apply quality control.
+
+    The cache keeps the raw download; QC runs on every load so rule changes never need a re-download.
+    """
     model = cfg.get("openmeteo_model", DEFAULT_MODEL)
     path = cache_path(city, timeframe, model)
     if path.exists() and not refresh:
-        return validate_weather_frame(pd.read_parquet(path))
-
-    city_cfg = cfg["cities"][city]
-    df = fetch_weather(
-        lat=city_cfg["lat"],
-        lon=city_cfg["lon"],
-        timeframe=timeframe,
-        since=cfg["since"],
-        model=model,
-    )
-    log_missing(df, city, timeframe)
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(path)
+        df = validate_weather_frame(pd.read_parquet(path))
+    else:
+        city_cfg = cfg["cities"][city]
+        df = fetch_weather(
+            lat=city_cfg["lat"],
+            lon=city_cfg["lon"],
+            timeframe=timeframe,
+            since=cfg["since"],
+            model=model,
+        )
+        log_missing(df, city, timeframe)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(path)
+    if not clean:
+        return df
+    max_ffill = cfg.get("qc", {}).get("max_ffill", {}).get(timeframe)
+    df, report = quality_control(df, timeframe, max_ffill=max_ffill)
+    log_quality(report, city, timeframe)
     return df
 
 
