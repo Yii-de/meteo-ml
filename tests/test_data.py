@@ -346,3 +346,20 @@ def test_quality_control_caps_dew_point_after_forward_fill():
     assert clean["dew_point"].iloc[1] == 20.0
     assert report.loc["dew_point", "filled"] == 1
     assert report.loc["dew_point", "dew_point_capped"] == 1
+
+
+def test_load_weather_update_with_empty_cache_downloads_full_history(monkeypatch, tmp_path):
+    monkeypatch.setattr(data_mod, "DATA_DIR", tmp_path)
+    cfg = {"since": "2022-01-01", "cities": {"a": {"lat": 1, "lon": 1}}}
+    synthetic_weather(n=5).iloc[:0].to_parquet(data_mod.cache_path("a", "1d"))
+    calls = []
+
+    def fake_fetch(lat, lon, timeframe, since, model):
+        calls.append(since)
+        return synthetic_weather(n=8)
+
+    monkeypatch.setattr(data_mod, "fetch_weather", fake_fetch)
+    df = load_weather("a", cfg, timeframe="1d", update=True)
+
+    assert calls == ["2022-01-01"]
+    assert len(df) == 8
