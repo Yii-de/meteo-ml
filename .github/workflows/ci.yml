@@ -42,4 +42,11 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
-      - run: pytest -v
+      # Offline (pytest-socket) + coverage threshold from pyproject.toml ([tool.coverage.report] fail_under).
+      - run: pytest -v --cov --cov-report=xml --cov-report=term
+      - name: Upload coverage report
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
