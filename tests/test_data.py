@@ -323,3 +323,13 @@ def test_load_weather_update_downloads_only_recent_days(monkeypatch, tmp_path):
     assert calls == ["2022-01-20"]  # cache end minus UPDATE_OVERLAP_DAYS
     assert df.index[-1] == pd.Timestamp("2022-02-03T00:00:00Z")
     assert len(pd.read_parquet(data_mod.cache_path("a", "1d"))) == 34
+
+
+def test_quality_control_rejects_out_of_range_wind_direction_instead_of_wrapping():
+    df = synthetic_weather(n=4)
+    df["wind_dir"] = [-50.0, 720.0, 360.0, 90.0]
+    clean, report = quality_control(df, "1d", max_ffill=0)
+
+    assert clean["wind_dir"].iloc[:2].isna().all()
+    assert report.loc["wind_dir", "out_of_range"] == 2
+    assert clean["wind_dir"].iloc[2:].to_list() == [0.0, 90.0]
