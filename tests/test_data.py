@@ -11,6 +11,7 @@ from meteo.data import (
     fetch_weather,
     log_missing,
     missing_report,
+    prefetch,
     validate_weather_frame,
     year_chunks,
 )
@@ -153,3 +154,31 @@ def test_log_missing_warns_per_city_without_filling(caplog):
     assert "hanoi/1d: 1 bars absent" in caplog.text
     assert "'humidity' has 1 NaN" in caplog.text
     assert df["humidity"].isna().sum() == 1
+
+
+def test_prefetch_caches_every_city_and_timeframe(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_fetch(lat, lon, timeframe, since):
+        calls.append((lat, timeframe))
+        return synthetic_weather(n=5, freq="D" if timeframe == "1d" else "h")
+
+    monkeypatch.setattr(data_mod, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(data_mod, "fetch_weather", fake_fetch)
+    cfg = {
+        "since": "2020-01-01",
+        "timeframes": ["1d", "1h"],
+        "cities": {"a": {"lat": 1, "lon": 1}, "b": {"lat": 2, "lon": 2}},
+    }
+
+    counts = prefetch(cfg)
+    assert counts == {("a", "1d"): 5, ("a", "1h"): 5, ("b", "1d"): 5, ("b", "1h"): 5}
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "openmeteo_a_1d.parquet",
+        "openmeteo_a_1h.parquet",
+        "openmeteo_b_1d.parquet",
+        "openmeteo_b_1h.parquet",
+    ]
+
+    prefetch(cfg, cities=["a"], timeframes=["1d"])  # cached: no new download
+    assert len(calls) == 4
