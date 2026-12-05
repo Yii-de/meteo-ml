@@ -9,7 +9,9 @@ from meteo.data import (
     count_missing_bars,
     drop_incomplete_periods,
     fetch_weather,
+    load_weather,
     log_missing,
+    merge_update,
     missing_report,
     prefetch,
     quality_control,
@@ -279,3 +281,36 @@ def test_quality_control_is_causal():
     base, _ = quality_control(df, "1h")
     after, _ = quality_control(tampered, "1h")
     pd.testing.assert_frame_equal(base.iloc[: t + 1], after.iloc[: t + 1], check_freq=False)
+
+
+def test_merge_update_appends_and_overwrites_overlap():
+    cached = synthetic_weather(n=10)
+    fresh = synthetic_weather(n=6, seed=1)
+    fresh.index = cached.index[7:].append(pd.date_range(cached.index[-1] + pd.Timedelta(days=1), periods=3, tz="UTC"))
+
+    merged = merge_update(cached, fresh)
+    assert len(merged) == 13
+    pd.testing.assert_frame_equal(merged.iloc[:7], cached.iloc[:7])
+    pd.testing.assert_frame_equal(merged.iloc[7:], fresh, check_freq=False)
+    assert merge_update(cached, fresh.iloc[:0]) is cached
+
+
+def test_load_weather_update_downloads_only_recent_days(monkeypatch, tmp_path):
+    monkeypatch.setattr(data_mod, "DATA_DIR", tmp_path)
+    cfg = {"since": "2022-01-01", "cities": {"a": {"lat": 1, "lon": 1}}}
+    cached = synthetic_weather(n=30)  # 2022-01-01 .. 2022-01-30
+    cached.to_parquet(data_mod.cache_path("a", "1d"))
+    calls = []
+
+    def fake_fetch(lat, lon, timeframe, since, model):
+        calls.append(since)
+        fresh = synthetic_weather(n=15, seed=3)
+        fresh.index = pd.date_range(since, periods=15, freq="D", tz="UTC")
+        return fresh
+
+    monkeypatch.setattr(data_mod, "fetch_weather", fake_fetch)
+    df = load_weather("a", cfg, timeframe="1d", update=True)
+
+    assert calls == ["2022-01-20"]  # cache end minus UPDATE_OVERLAP_DAYS
+    assert df.index[-1] == pd.Timestamp("2022-02-03T00:00:00Z")
+    assert len(pd.read_parquet(data_mod.cache_path("a", "1d"))) == 34
