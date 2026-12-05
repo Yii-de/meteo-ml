@@ -2,6 +2,10 @@
 
 Usage:
     python -m meteo.pipeline --city hanoi --tf 1d --task rain
+    python -m meteo.pipeline --city hanoi --tf 1d --task rain --include-holdout   # Phase 4 only
+
+By default the data is cut at `holdout_start` (config.yaml) before features and labels are built, so
+nothing from the holdout period can influence model, feature or threshold selection.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -28,6 +33,41 @@ RESULTS_DIR = ROOT / "results"
 def load_config(path: Path = ROOT / "config.yaml") -> dict:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def holdout_start(cfg: dict) -> pd.Timestamp:
+    return _utc(cfg["holdout_start"])
+
+
+def _utc(ts) -> pd.Timestamp:
+    ts = pd.Timestamp(ts)
+    return ts.tz_localize("UTC") if ts.tz is None else ts.tz_convert("UTC")
+
+
+def slice_period(df: pd.DataFrame | pd.Series, start=None, end=None):
+    """Rows with start <= index < end (either bound may be None; naive bounds are read as UTC)."""
+    mask = np.ones(len(df), dtype=bool)
+    if start is not None:
+        mask &= df.index >= _utc(start)
+    if end is not None:
+        mask &= df.index < _utc(end)
+    return df[mask]
+
+
+def compute_metrics(
+    predictions: pd.DataFrame,
+    task: str,
+    prob_threshold: float = 0.5,
+    baseline_preds: pd.Series | None = None,
+) -> dict[str, float]:
+    """Metrics for walk-forward predictions, with skill against `baseline_preds` on the shared index."""
+    p = predictions
+    if baseline_preds is not None:
+        common = p.index.intersection(baseline_preds.index)
+        p, baseline_preds = p.loc[common], baseline_preds.loc[common]
+    if task == "rain":
+        return classification_metrics(p["y_true"], p["proba"], threshold=prob_threshold, baseline_proba=baseline_preds)
+    return regression_metrics(p["y_true"], p["y_pred"], baseline_pred=baseline_preds)
 
 
 @dataclass
@@ -64,12 +104,37 @@ def run_experiment(
         prob_threshold=prob_thr,
         rain_threshold_mm=rain_thr,
     )
-    p = wf.predictions
-    if task == "rain":
-        metrics = classification_metrics(p["y_true"], p["proba"], threshold=prob_thr, baseline_proba=baseline_preds)
-    else:
-        metrics = regression_metrics(p["y_true"], p["y_pred"], baseline_pred=baseline_preds)
+    metrics = compute_metrics(wf.predictions, task, prob_threshold=prob_thr, baseline_preds=baseline_preds)
     return Experiment(model=model, task=task, wf=wf, metrics={"model": model, **metrics})
+
+
+def _baseline_series(exps: dict[str, Experiment], task: str) -> pd.Series | None:
+    if "climatology" not in exps:
+        return None
+    return exps["climatology"].wf.predictions["proba" if task == "rain" else "y_pred"]
+
+
+def period_summary(
+    exps: dict[str, Experiment],
+    task: str,
+    cfg: dict,
+    start=None,
+    end=None,
+) -> pd.DataFrame:
+    """Re-score every experiment on predictions with start <= time < end (skill vs climatology)."""
+    prob_thr = float(cfg.get("prob_threshold", 0.5))
+    base = _baseline_series(exps, task)
+    base = None if base is None else slice_period(base, start, end)
+    rows = []
+    for name, exp in exps.items():
+        preds = slice_period(exp.wf.predictions, start, end)
+        if preds.empty:
+            continue
+        b = None if name == "climatology" else base
+        rows.append({"model": name, "n": len(preds), **compute_metrics(preds, task, prob_thr, b)})
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).set_index("model")
 
 
 def run_all(
@@ -80,8 +145,17 @@ def run_all(
     horizon: int | None = None,
     models: tuple[str, ...] | None = None,
     refresh: bool = False,
+    include_holdout: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Experiment]]:
+    """Run every model; the returned summary always covers the Design period only.
+
+    With `include_holdout=False` (default) the weather series is truncated at `holdout_start` first,
+    so holdout observations never enter features, labels or training. Use `period_summary` on the
+    returned experiments to score the holdout period when `include_holdout=True`.
+    """
     weather = load_weather(city, cfg, timeframe=timeframe, refresh=refresh)
+    if not include_holdout:
+        weather = slice_period(weather, end=holdout_start(cfg))
     chosen_models = models if models is not None else MODEL_NAMES[task]
 
     # Run climatology first so all other models get Skill Score relative to climatology.
@@ -97,8 +171,8 @@ def run_all(
             continue
         exps[m] = run_experiment(weather, timeframe, task, m, cfg, horizon=horizon, baseline_preds=clim_series)
 
-    ordered = [exps[m].metrics for m in chosen_models]
-    return pd.DataFrame(ordered).set_index("model"), exps
+    exps = {m: exps[m] for m in chosen_models}
+    return period_summary(exps, task, cfg, end=holdout_start(cfg)), exps
 
 
 def main() -> None:
@@ -110,18 +184,38 @@ def main() -> None:
     ap.add_argument("--horizon", type=int, default=None)
     ap.add_argument("--models", nargs="+", default=None, help="Subset of models to run")
     ap.add_argument("--refresh", action="store_true", help="Re-download weather data, ignoring Parquet cache")
+    ap.add_argument(
+        "--include-holdout",
+        action="store_true",
+        help=f"Also evaluate the holdout period (>= {cfg['holdout_start']}). Phase 4 only: run once, frozen config.",
+    )
     args = ap.parse_args()
 
     models = tuple(args.models) if args.models else None
     summary, exps = run_all(
-        args.city, args.tf, args.task, cfg, horizon=args.horizon, models=models, refresh=args.refresh
+        args.city,
+        args.tf,
+        args.task,
+        cfg,
+        horizon=args.horizon,
+        models=models,
+        refresh=args.refresh,
+        include_holdout=args.include_holdout,
     )
-    print(f"\n{args.city} · {args.tf} · task={args.task}\n")
+    print(f"\n{args.city} · {args.tf} · task={args.task}")
+    print(f"\n[Design < {cfg['holdout_start']}]\n")
     print(summary.round(4))
+    holdout = None
+    if args.include_holdout:
+        holdout = period_summary(exps, args.task, cfg, start=holdout_start(cfg))
+        print(f"\n[HOLDOUT >= {cfg['holdout_start']}]  (do not use for selection)\n")
+        print(holdout.round(4))
 
     RESULTS_DIR.mkdir(exist_ok=True)
     tag = f"{args.city}_{args.tf}_{args.task}"
     summary.to_csv(RESULTS_DIR / f"{tag}_summary.csv")
+    if holdout is not None:
+        holdout.to_csv(RESULTS_DIR / f"{tag}_holdout_summary.csv")
     for name, exp in exps.items():
         exp.wf.predictions.to_csv(RESULTS_DIR / f"{tag}_{name}_predictions.csv")
     print(f"\nSaved results to {RESULTS_DIR}/{tag}_*.csv")
