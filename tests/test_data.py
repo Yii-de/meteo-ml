@@ -12,6 +12,7 @@ from meteo.data import (
     log_missing,
     missing_report,
     prefetch,
+    quality_control,
     trim_trailing_missing,
     validate_weather_frame,
     year_chunks,
@@ -219,3 +220,62 @@ def test_trim_trailing_missing_keeps_interior_gaps():
     assert len(out) == 5
     assert out.iloc[2].isna().any()
     assert trim_trailing_missing(df.iloc[:0]).empty
+
+
+def test_quality_control_is_a_no_op_on_clean_data():
+    df = synthetic_weather(n=50)
+    clean, report = quality_control(df, "1d")
+    pd.testing.assert_frame_equal(clean, df, check_freq=False)
+    assert report.to_numpy().sum() == 0
+    assert report.attrs["bars_inserted"] == 0
+
+
+def test_quality_control_regularises_grid_and_removes_impossible_values():
+    df = synthetic_weather(n=10)
+    df = df.drop(df.index[4])  # absent bar
+    df.loc[df.index[1], "humidity"] = 130.0
+    df.loc[df.index[2], "precip"] = -2.0
+    df.loc[df.index[3], "dew_point"] = df.loc[df.index[3], "temp"] + 0.3
+    north = df.index[5]
+    df.loc[north, "wind_dir"] = 360.0
+
+    clean, report = quality_control(df, "1d", max_ffill=0)
+
+    assert len(clean) == 10 and report.attrs["bars_inserted"] == 1
+    assert clean.iloc[4].isna().all()
+    assert pd.isna(clean["humidity"].iloc[1]) and report.loc["humidity", "out_of_range"] == 1
+    assert pd.isna(clean["precip"].iloc[2]) and report.loc["precip", "out_of_range"] == 1
+    assert clean["dew_point"].iloc[3] == clean["temp"].iloc[3]
+    assert report.loc["dew_point", "dew_point_capped"] == 1
+    assert clean.loc[north, "wind_dir"] == 0.0
+
+
+def test_quality_control_fills_only_short_gaps_of_state_variables():
+    df = synthetic_weather(n=12, freq="h")
+    df.iloc[2:4, df.columns.get_loc("temp")] = float("nan")  # 2-bar gap: filled
+    df.iloc[6:11, df.columns.get_loc("pressure")] = float("nan")  # 5-bar gap: only 3 filled
+    df.iloc[2, df.columns.get_loc("precip")] = float("nan")  # rain is never filled
+
+    clean, report = quality_control(df, "1h", max_ffill=3)
+
+    assert clean["temp"].iloc[2] == clean["temp"].iloc[3] == df["temp"].iloc[1]
+    assert clean["pressure"].iloc[6:9].eq(df["pressure"].iloc[5]).all()
+    assert clean["pressure"].iloc[9:11].isna().all()
+    assert pd.isna(clean["precip"].iloc[2])
+    assert report.loc["temp", "filled"] == 2
+    assert report.loc["pressure", "filled"] == 3
+    assert report.loc["pressure", "remaining_nan"] == 2
+
+
+def test_quality_control_is_causal():
+    """Corrupting observations after t must not change any cleaned value at <= t."""
+    df = synthetic_weather(n=60, freq="h")
+    df.iloc[20:22, df.columns.get_loc("temp")] = float("nan")
+    t = 30
+    tampered = df.copy()
+    tampered.iloc[t + 1 :] = float("nan")
+    tampered.iloc[t + 5 :, df.columns.get_loc("humidity")] = 500.0
+
+    base, _ = quality_control(df, "1h")
+    after, _ = quality_control(tampered, "1h")
+    pd.testing.assert_frame_equal(base.iloc[: t + 1], after.iloc[: t + 1], check_freq=False)
