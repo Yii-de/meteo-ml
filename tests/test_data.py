@@ -4,7 +4,16 @@ import requests
 
 import meteo.data as data_mod
 from meteo.contracts import WEATHER_COLUMNS
-from meteo.data import _DAILY_VARS, drop_incomplete_periods, fetch_weather, validate_weather_frame, year_chunks
+from meteo.data import (
+    _DAILY_VARS,
+    count_missing_bars,
+    drop_incomplete_periods,
+    fetch_weather,
+    log_missing,
+    missing_report,
+    validate_weather_frame,
+    year_chunks,
+)
 from tests.helpers import synthetic_weather
 
 
@@ -114,3 +123,33 @@ def test_fetch_weather_does_not_retry_client_errors(monkeypatch):
     with pytest.raises(requests.HTTPError):
         fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-10")
     assert len(calls) == 1
+
+
+def test_missing_report_counts_nan_and_longest_run():
+    df = synthetic_weather(n=10)
+    df.iloc[[2, 3, 4, 7], df.columns.get_loc("pressure")] = float("nan")
+    df.iloc[0, df.columns.get_loc("precip")] = float("nan")
+    report = missing_report(df)
+
+    assert report.loc["pressure", "n_missing"] == 4
+    assert report.loc["pressure", "max_consecutive"] == 3
+    assert report.loc["pressure", "pct_missing"] == pytest.approx(0.4)
+    assert report.loc["precip", "max_consecutive"] == 1
+    assert report.loc["temp", "n_missing"] == 0
+
+
+def test_count_missing_bars_detects_index_gaps():
+    df = synthetic_weather(n=48, freq="h")
+    assert count_missing_bars(df, "1h") == 0
+    assert count_missing_bars(df.drop(df.index[[5, 6, 20]]), "1h") == 3
+
+
+def test_log_missing_warns_per_city_without_filling(caplog):
+    df = synthetic_weather(n=10)
+    df.iloc[1, df.columns.get_loc("humidity")] = float("nan")
+    with caplog.at_level("WARNING", logger="meteo.data"):
+        log_missing(df.drop(df.index[5]), "hanoi", "1d")
+
+    assert "hanoi/1d: 1 bars absent" in caplog.text
+    assert "'humidity' has 1 NaN" in caplog.text
+    assert df["humidity"].isna().sum() == 1

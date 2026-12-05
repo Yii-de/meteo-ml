@@ -75,6 +75,49 @@ def validate_weather_frame(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[:, list(WEATHER_COLUMNS)].sort_index().astype(float)
 
 
+def missing_report(df: pd.DataFrame) -> pd.DataFrame:
+    """Per-column NaN count, NaN fraction, and longest run of consecutive NaN bars."""
+    rows = {}
+    for col in df.columns:
+        isna = df[col].isna()
+        runs = isna.groupby((~isna).cumsum()).sum()
+        rows[col] = {
+            "n_missing": int(isna.sum()),
+            "pct_missing": float(isna.mean()) if len(df) else 0.0,
+            "max_consecutive": int(runs.max()) if len(runs) else 0,
+        }
+    return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def count_missing_bars(df: pd.DataFrame, timeframe: str) -> int:
+    """Number of timestamps absent from the index between its first and last bar."""
+    if df.empty:
+        return 0
+    freq = "D" if timeframe == "1d" else "h"
+    expected = pd.date_range(df.index[0], df.index[-1], freq=freq)
+    return int(len(expected.difference(df.index)))
+
+
+def log_missing(df: pd.DataFrame, city: str, timeframe: str) -> pd.DataFrame:
+    """Warn about NaN values and absent bars; values are left as NaN (interpolation would look ahead)."""
+    report = missing_report(df)
+    gaps = count_missing_bars(df, timeframe)
+    bad = report[report["n_missing"] > 0]
+    if gaps:
+        logger.warning("%s/%s: %d bars absent from the time index", city, timeframe, gaps)
+    for col, r in bad.iterrows():
+        logger.warning(
+            "%s/%s: column %r has %d NaN (%.2f%%), longest run %d bars",
+            city,
+            timeframe,
+            col,
+            r["n_missing"],
+            100 * r["pct_missing"],
+            r["max_consecutive"],
+        )
+    return report
+
+
 def year_chunks(start_date: str, end_date: str) -> list[tuple[str, str]]:
     """Split the inclusive date range [start_date, end_date] into calendar-year chunks."""
     start, end = pd.Timestamp(start_date), pd.Timestamp(end_date)
@@ -178,6 +221,7 @@ def load_weather(
         timeframe=timeframe,
         since=cfg["since"],
     )
+    log_missing(df, city, timeframe)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path)
     return df
