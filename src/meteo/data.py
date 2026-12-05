@@ -60,8 +60,9 @@ _HOURLY_VARS: dict[str, str] = {
 }
 
 
-def cache_path(city: str, timeframe: str, model: str = DEFAULT_MODEL) -> Path:
-    return DATA_DIR / f"openmeteo_{city}_{timeframe}_{model}.parquet"
+def cache_path(city: str, timeframe: str, model: str | None = DEFAULT_MODEL) -> Path:
+    """Cache file per city/timeframe/model; `model=None` is Open-Meteo's default "best_match"."""
+    return DATA_DIR / f"openmeteo_{city}_{timeframe}_{model or 'best_match'}.parquet"
 
 
 def trim_trailing_missing(df: pd.DataFrame) -> pd.DataFrame:
