@@ -71,3 +71,33 @@ jobs:
       - name: Show uncovered changed lines
         if: always()
         run: test -f diff-cover.md && cat diff-cover.md >> "$GITHUB_STEP_SUMMARY" || true
+
+  tests-changed:
+    name: Source changes come with tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Changing src/meteo/ requires touching tests/. Pure refactors or doc-only code changes can opt out by
+      # adding the `no-tests-needed` label to the pull request (the Tech Lead checks that it is justified).
+      - name: Check that tests changed together with source
+        env:
+          BASE: origin/${{ github.base_ref }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-tests-needed') }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          src=$(echo "$changed" | grep -E '^src/meteo/.*\.py$' || true)
+          tests=$(echo "$changed" | grep -E '^tests/.*\.py$' || true)
+          if [ -n "$src" ] && [ -z "$tests" ]; then
+            if [ "$SKIP" = "true" ]; then
+              echo "::notice::Source changed without tests; allowed by the no-tests-needed label."
+              exit 0
+            fi
+            echo "::error::This PR changes source files but no tests:"
+            echo "$src"
+            echo "Add or update tests under tests/, or ask the Tech Lead for the no-tests-needed label."
+            exit 1
+          fi
+          echo "OK"
