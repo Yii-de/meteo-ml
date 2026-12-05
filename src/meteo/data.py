@@ -135,7 +135,7 @@ def quality_control(
     timeframe: str,
     max_ffill: int | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Causal quality control: regular time grid, physical bounds, dew point <= temperature, short gap fill.
+    """Causal quality control: regular time grid, physical bounds, short gap fill, dew point <= temperature.
 
     Every rule is either point-wise or uses only past bars (forward fill), so applying QC to the whole
     history never lets a future observation change a past value. Returns the cleaned frame and a per-column
@@ -167,13 +167,7 @@ def quality_control(
     if "wind_dir" in out:
         out["wind_dir"] = out["wind_dir"] % 360.0
 
-    # 3. Dew point cannot exceed air temperature (supersaturation is a rounding artefact).
-    if {"temp", "dew_point"} <= set(out.columns):
-        over = out["dew_point"] > out["temp"]
-        report.loc["dew_point", "dew_point_capped"] = int(over.sum())
-        out.loc[over, "dew_point"] = out.loc[over, "temp"]
-
-    # 4. Causal forward fill of short gaps in slowly varying state variables.
+    # 3. Causal forward fill of short gaps in slowly varying state variables.
     if limit > 0:
         for col in FILLABLE_COLUMNS:
             if col not in out:
@@ -181,6 +175,13 @@ def quality_control(
             before = out[col].isna()
             out[col] = out[col].ffill(limit=limit)
             report.loc[col, "filled"] = int((before & out[col].notna()).sum())
+
+    # 4. Dew point cannot exceed air temperature (supersaturation is a rounding artefact). Runs after the
+    #    forward fill so a filled dew point can never end up above a lower, freshly observed temperature.
+    if {"temp", "dew_point"} <= set(out.columns):
+        over = out["dew_point"] > out["temp"]
+        report.loc["dew_point", "dew_point_capped"] = int(over.sum())
+        out.loc[over, "dew_point"] = out.loc[over, "temp"]
 
     report["remaining_nan"] = out.isna().sum().reindex(report.index).astype(int)
     report.attrs["bars_inserted"] = bars_inserted
