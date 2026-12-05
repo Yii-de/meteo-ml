@@ -50,3 +50,24 @@ jobs:
         with:
           name: coverage-xml
           path: coverage.xml
+
+  diff-coverage:
+    name: Tests cover changed lines (>= 90%)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: pytest -q --cov --cov-report=xml --cov-fail-under=0
+      # Every line added or changed under src/ in this PR must be exercised by a test.
+      - run: diff-cover coverage.xml --compare-branch=origin/${{ github.base_ref }} --fail-under=90 --markdown-report diff-cover.md
+      - name: Show uncovered changed lines
+        if: always()
+        run: test -f diff-cover.md && cat diff-cover.md >> "$GITHUB_STEP_SUMMARY" || true
