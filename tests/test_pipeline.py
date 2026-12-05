@@ -148,3 +148,50 @@ def test_run_batch_raises_clear_error_when_no_model_matches(monkeypatch, tmp_pat
 
     with pytest.raises(ValueError, match="No experiments ran"):
         run_batch(cfg, models=("no_such_model",), results_dir=tmp_path)
+
+
+def test_period_summary_skips_models_without_predictions_in_window(monkeypatch):
+    cfg = _small_cfg()
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: synthetic_weather(n=200))
+    _, exps = run_all("hanoi", "1d", "temp", cfg, horizon=1, models=("climatology", "linear"))
+
+    assert period_summary(exps, "temp", cfg, start="2030-01-01").empty
+
+
+def test_run_metadata_survives_missing_git(monkeypatch):
+    def no_git(*args, **kwargs):
+        raise OSError("git not installed")
+
+    monkeypatch.setattr(pipeline.subprocess, "run", no_git)
+    assert pipeline._git_commit() is None
+
+
+def _run_pipeline_cli(monkeypatch, argv: list[str]) -> dict:
+    calls = {}
+    monkeypatch.setattr(pipeline, "run_and_save", lambda *a, **k: calls.setdefault("single", (a, k)))
+    monkeypatch.setattr(pipeline, "run_batch", lambda *a, **k: calls.setdefault("batch", (a, k)))
+    monkeypatch.setattr("sys.argv", ["meteo.pipeline", *argv])
+    pipeline.main()
+    return calls
+
+
+def test_pipeline_cli_single_run(monkeypatch):
+    calls = _run_pipeline_cli(monkeypatch, ["--city", "dalat", "--tf", "1h", "--task", "temp", "--models", "linear"])
+    args, kwargs = calls["single"]
+    assert args[:3] == ("dalat", "1h", "temp")
+    assert kwargs["models"] == ("linear",)
+    assert kwargs["include_holdout"] is False
+    assert "batch" not in calls
+
+
+def test_pipeline_cli_all_runs_batch(monkeypatch):
+    calls = _run_pipeline_cli(monkeypatch, ["--all", "--include-holdout"])
+    _, kwargs = calls["batch"]
+    assert kwargs["include_holdout"] is True
+    assert kwargs["models"] is None
+    assert "single" not in calls
+
+
+def test_pipeline_cli_rejects_horizon_with_all(monkeypatch):
+    with pytest.raises(SystemExit):
+        _run_pipeline_cli(monkeypatch, ["--all", "--horizon", "3"])
