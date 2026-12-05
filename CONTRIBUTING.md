@@ -6,11 +6,19 @@ Welcome! This project is built by a 5-person team following strict engineering a
 
 | Role | Owned files |
 |---|---|
-| 1. Tech Lead — Data & Pipeline | `src/meteo/data.py`, `src/meteo/pipeline.py`, `config.yaml`, CI/CD |
-| 2. Features & EDA | `src/meteo/features.py`, `src/meteo/labels.py`, `notebooks/eda.ipynb`, `tests/test_features.py` |
+| 1. Tech Lead — Data & Pipeline | `src/meteo/data.py`, `src/meteo/pipeline.py`, `config.yaml`, `docs/CONTRACTS.md`, `tests/helpers.py`, `tests/test_data.py`, `tests/test_pipeline.py`, CI/CD |
+| 2. Features, EDA & Error Analysis | `src/meteo/features.py`, `src/meteo/labels.py`, `src/meteo/analysis.py`, `notebooks/eda.ipynb`, `tests/test_features.py`, `tests/test_analysis.py` |
 | 3. Modeling & Baselines | `src/meteo/models.py`, `tests/test_models.py` |
 | 4. Validation, Metrics & Decision | `src/meteo/validation.py`, `src/meteo/metrics.py`, `src/meteo/decision.py`, `tests/test_validation.py` |
-| 5. Dashboard & Docs | `app.py`, `README.md`, `docs/` |
+| 5. Dashboard & Docs | `app.py`, `README.md`, `docs/` (except `docs/CONTRACTS.md`) |
+
+Shared files:
+
+- `docs/CONTRACTS.md`: any change to a cross-module signature or schema needs approval from all 5 members; the Tech Lead merges it.
+- `config.yaml`: anyone may add a key for their module in their own PR; the Tech Lead reviews it. Keys are frozen before the holdout run.
+- `tests/helpers.py`: extend the synthetic generator freely, but do not change the output of existing arguments (other tests depend on it).
+- Splitting the tail of a training fold (calibration, threshold selection) uses the single helper in `validation.py`; do not write a separate split.
+- The one-time holdout run (`python -m meteo.pipeline --all --include-holdout`) and the release tag are done by the Tech Lead after all 5 members agree.
 
 See [docs/CONTRACTS.md](docs/CONTRACTS.md) before changing any cross-module function signature or DataFrame schema.
 
