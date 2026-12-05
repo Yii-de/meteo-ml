@@ -1,7 +1,17 @@
+import json
+
 import pandas as pd
 
 import meteo.pipeline as pipeline
-from meteo.pipeline import holdout_start, load_config, period_summary, run_all, run_experiment, slice_period
+from meteo.pipeline import (
+    holdout_start,
+    load_config,
+    period_summary,
+    run_all,
+    run_and_save,
+    run_experiment,
+    slice_period,
+)
 from tests.helpers import synthetic_weather
 
 
@@ -75,3 +85,24 @@ def test_include_holdout_reports_design_and_holdout_separately(monkeypatch):
     assert holdout.loc["linear", "n"] == (preds.index >= holdout_start(cfg)).sum()
     assert "brier_skill_score" in holdout.columns
     assert pd.isna(holdout.loc["climatology", "brier_skill_score"])  # no skill of a baseline vs itself
+
+
+def test_run_and_save_writes_csvs_and_metadata(monkeypatch, tmp_path):
+    cfg = _small_cfg()
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: synthetic_weather(n=200))
+
+    run_and_save("hanoi", "1d", "temp", cfg, horizon=2, models=("climatology", "linear"), results_dir=tmp_path)
+
+    names = sorted(p.name for p in tmp_path.iterdir())
+    assert names == [
+        "hanoi_1d_temp_climatology_predictions.csv",
+        "hanoi_1d_temp_linear_predictions.csv",
+        "hanoi_1d_temp_meta.json",
+        "hanoi_1d_temp_summary.csv",
+    ]
+    meta = json.loads((tmp_path / "hanoi_1d_temp_meta.json").read_text())
+    assert meta["horizon"] == 2
+    assert meta["walk_forward"] == {"train_min": 60, "test_size": 20, "gap": 2}
+    assert meta["include_holdout"] is False
+    assert meta["models"]["linear"]["n_folds"] >= 1
+    assert meta["models"]["linear"]["last_prediction"] < "2022-04-01"

@@ -11,6 +11,8 @@ nothing from the holdout period can influence model, feature or threshold select
 from __future__ import annotations
 
 import argparse
+import json
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -175,6 +177,92 @@ def run_all(
     return period_summary(exps, task, cfg, end=holdout_start(cfg)), exps
 
 
+def _git_commit() -> str | None:
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return out.stdout.strip()
+
+
+def run_metadata(
+    city: str,
+    timeframe: str,
+    task: str,
+    cfg: dict,
+    horizon: int | None,
+    exps: dict[str, Experiment],
+    include_holdout: bool,
+) -> dict:
+    """Configuration and fold counts needed to reproduce or audit one pipeline run."""
+    wf_cfg = cfg["walk_forward"]
+    h = cfg["horizons"][timeframe] if horizon is None else horizon
+    return {
+        "created_at": pd.Timestamp.now(tz="UTC").isoformat(),
+        "git_commit": _git_commit(),
+        "city": city,
+        "timeframe": timeframe,
+        "task": task,
+        "horizon": h,
+        "include_holdout": include_holdout,
+        "holdout_start": str(cfg["holdout_start"]),
+        "since": str(cfg["since"]),
+        "rain_threshold_mm": float(cfg.get("rain_threshold_mm", 1.0)),
+        "prob_threshold": float(cfg.get("prob_threshold", 0.5)),
+        "walk_forward": {
+            "train_min": wf_cfg["train_min"][timeframe],
+            "test_size": wf_cfg["test_size"][timeframe],
+            "gap": max(wf_cfg["gap"], h),
+        },
+        "models": {
+            name: {
+                "n_folds": len(exp.wf.folds),
+                "n_predictions": len(exp.wf.predictions),
+                "first_prediction": exp.wf.predictions.index.min().isoformat(),
+                "last_prediction": exp.wf.predictions.index.max().isoformat(),
+            }
+            for name, exp in exps.items()
+        },
+    }
+
+
+def run_and_save(
+    city: str,
+    timeframe: str,
+    task: str,
+    cfg: dict,
+    horizon: int | None = None,
+    models: tuple[str, ...] | None = None,
+    refresh: bool = False,
+    include_holdout: bool = False,
+    results_dir: Path = RESULTS_DIR,
+) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+    """Run one city/timeframe/task, print the tables, and write CSVs + metadata JSON to `results_dir`."""
+    summary, exps = run_all(
+        city, timeframe, task, cfg, horizon=horizon, models=models, refresh=refresh, include_holdout=include_holdout
+    )
+    print(f"\n{city} · {timeframe} · task={task}")
+    print(f"\n[Design < {cfg['holdout_start']}]\n")
+    print(summary.round(4))
+    holdout = None
+    if include_holdout:
+        holdout = period_summary(exps, task, cfg, start=holdout_start(cfg))
+        print(f"\n[HOLDOUT >= {cfg['holdout_start']}]  (do not use for selection)\n")
+        print(holdout.round(4))
+
+    results_dir.mkdir(parents=True, exist_ok=True)
+    tag = f"{city}_{timeframe}_{task}"
+    summary.to_csv(results_dir / f"{tag}_summary.csv")
+    if holdout is not None:
+        holdout.to_csv(results_dir / f"{tag}_holdout_summary.csv")
+    for name, exp in exps.items():
+        exp.wf.predictions.to_csv(results_dir / f"{tag}_{name}_predictions.csv")
+    meta = run_metadata(city, timeframe, task, cfg, horizon, exps, include_holdout)
+    (results_dir / f"{tag}_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"\nSaved results to {results_dir}/{tag}_*")
+    return summary, holdout
+
+
 def main() -> None:
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__)
@@ -191,34 +279,16 @@ def main() -> None:
     )
     args = ap.parse_args()
 
-    models = tuple(args.models) if args.models else None
-    summary, exps = run_all(
+    run_and_save(
         args.city,
         args.tf,
         args.task,
         cfg,
         horizon=args.horizon,
-        models=models,
+        models=tuple(args.models) if args.models else None,
         refresh=args.refresh,
         include_holdout=args.include_holdout,
     )
-    print(f"\n{args.city} · {args.tf} · task={args.task}")
-    print(f"\n[Design < {cfg['holdout_start']}]\n")
-    print(summary.round(4))
-    holdout = None
-    if args.include_holdout:
-        holdout = period_summary(exps, args.task, cfg, start=holdout_start(cfg))
-        print(f"\n[HOLDOUT >= {cfg['holdout_start']}]  (do not use for selection)\n")
-        print(holdout.round(4))
-
-    RESULTS_DIR.mkdir(exist_ok=True)
-    tag = f"{args.city}_{args.tf}_{args.task}"
-    summary.to_csv(RESULTS_DIR / f"{tag}_summary.csv")
-    if holdout is not None:
-        holdout.to_csv(RESULTS_DIR / f"{tag}_holdout_summary.csv")
-    for name, exp in exps.items():
-        exp.wf.predictions.to_csv(RESULTS_DIR / f"{tag}_{name}_predictions.csv")
-    print(f"\nSaved results to {RESULTS_DIR}/{tag}_*.csv")
 
 
 if __name__ == "__main__":
