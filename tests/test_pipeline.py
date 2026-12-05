@@ -1,4 +1,7 @@
-from meteo.pipeline import load_config, run_experiment
+import pandas as pd
+
+import meteo.pipeline as pipeline
+from meteo.pipeline import holdout_start, load_config, period_summary, run_all, run_experiment, slice_period
 from tests.helpers import synthetic_weather
 
 
@@ -13,3 +16,62 @@ def test_run_experiment_temp_and_rain_offline():
 
     exp_rain = run_experiment(df, "1d", "rain", "climatology", cfg, horizon=1)
     assert {"brier", "pr_auc", "csi", "accuracy"}.issubset(exp_rain.metrics)
+
+
+def _small_cfg(holdout: str = "2022-04-01") -> dict:
+    cfg = load_config()
+    cfg["holdout_start"] = holdout
+    cfg["walk_forward"]["train_min"]["1d"] = 60
+    cfg["walk_forward"]["test_size"]["1d"] = 20
+    return cfg
+
+
+def test_slice_period_is_half_open_and_reads_naive_bounds_as_utc():
+    df = synthetic_weather(n=10)
+    part = slice_period(df, start="2022-01-03", end="2022-01-06")
+    assert list(part.index.day) == [3, 4, 5]
+    assert len(slice_period(df)) == 10
+
+
+def test_run_all_truncates_weather_at_holdout_by_default(monkeypatch):
+    cfg = _small_cfg()
+    df = synthetic_weather(n=200)  # 2022-01-01 .. 2022-07-19
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: df)
+
+    summary, exps = run_all("hanoi", "1d", "temp", cfg, horizon=1, models=("climatology", "linear"))
+    hs = holdout_start(cfg)
+    for exp in exps.values():
+        assert exp.wf.predictions.index.max() < hs
+    assert list(summary.index) == ["climatology", "linear"]
+    assert "skill_score" in summary.columns
+
+
+def test_holdout_changes_do_not_affect_design_results(monkeypatch):
+    cfg = _small_cfg()
+    df = synthetic_weather(n=200)
+    tampered = df.copy()
+    tampered.loc[tampered.index >= holdout_start(cfg), "temp"] += 50.0
+
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: df)
+    clean, _ = run_all("hanoi", "1d", "temp", cfg, horizon=1, models=("linear",))
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: tampered)
+    dirty, _ = run_all("hanoi", "1d", "temp", cfg, horizon=1, models=("linear",))
+    pd.testing.assert_frame_equal(clean, dirty)
+
+
+def test_include_holdout_reports_design_and_holdout_separately(monkeypatch):
+    cfg = _small_cfg()
+    df = synthetic_weather(n=200)
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: df)
+
+    design, exps = run_all(
+        "hanoi", "1d", "rain", cfg, horizon=1, models=("climatology", "linear"), include_holdout=True
+    )
+    holdout = period_summary(exps, "rain", cfg, start=holdout_start(cfg))
+
+    preds = exps["linear"].wf.predictions
+    assert preds.index.max() >= holdout_start(cfg)
+    assert design.loc["linear", "n"] == (preds.index < holdout_start(cfg)).sum()
+    assert holdout.loc["linear", "n"] == (preds.index >= holdout_start(cfg)).sum()
+    assert "brier_skill_score" in holdout.columns
+    assert pd.isna(holdout.loc["climatology", "brier_skill_score"])  # no skill of a baseline vs itself
