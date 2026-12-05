@@ -41,7 +41,10 @@ pytest
    pytest
    ```
 3. Commit with **one commit, one purpose** and imperative subject lines (<= 72 chars), e.g. `Add wind u/v features`.
-4. Open a pull request against `main` using the PR template. Every PR requires CI green + at least 1 peer review.
+4. Open a pull request against `main` using the PR template. Every PR requires CI green + an approving review.
+5. **The Tech Lead is the primary reviewer** of every PR (auto-requested via `.github/CODEOWNERS`): they check
+   module contracts, look-ahead/holdout rules and cross-module impact, then merge. PRs opened by the Tech Lead
+   are reviewed by at least one other member (GitHub does not let authors approve their own PRs).
 
 ## Code guidelines
 
