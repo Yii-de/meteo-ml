@@ -16,6 +16,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -30,6 +31,7 @@ jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -42,4 +44,105 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[dev]"
-      - run: pytest -v
+      # Offline (pytest-socket) + coverage threshold from pyproject.toml ([tool.coverage.report] fail_under).
+      - run: pytest -v --cov --cov-report=xml --cov-report=term
+      - name: Upload coverage report
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  diff-coverage:
+    name: Tests cover changed lines (>= 90%)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: pytest -q --cov --cov-report=xml --cov-fail-under=0
+      # Every line added or changed under src/ in this PR must be exercised by a test.
+      - run: diff-cover coverage.xml --compare-branch=origin/${{ github.base_ref }} --fail-under=90 --markdown-report diff-cover.md
+      - name: Show uncovered changed lines
+        if: always()
+        run: test -f diff-cover.md && cat diff-cover.md >> "$GITHUB_STEP_SUMMARY" || true
+
+  tests-changed:
+    name: Source changes come with tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Changing src/meteo/ requires touching tests/. Pure refactors or doc-only code changes can opt out by
+      # adding the `no-tests-needed` label to the pull request (the Tech Lead checks that it is justified).
+      - name: Check that tests changed together with source
+        env:
+          BASE: origin/${{ github.base_ref }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-tests-needed') }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          src=$(echo "$changed" | grep -E '^src/meteo/.*\.py$' || true)
+          tests=$(echo "$changed" | grep -E '^tests/.*\.py$' || true)
+          if [ -n "$src" ] && [ -z "$tests" ]; then
+            if [ "$SKIP" = "true" ]; then
+              echo "::notice::Source changed without tests; allowed by the no-tests-needed label."
+              exit 0
+            fi
+            echo "::error::This PR changes source files but no tests:"
+            echo "$src"
+            echo "Add or update tests under tests/, or ask the Tech Lead for the no-tests-needed label."
+            exit 1
+          fi
+          echo "OK"
+
+  hygiene:
+    name: Repo hygiene
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: No data, results, caches or large files committed
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          added=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD)
+          bad=$(echo "$added" | grep -E '^(data|results|\.venv)/|\.(parquet|pkl|joblib|h5|zip)$|(^|/)\.env$|coverage\.xml$|^\.coverage$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::These files must not be committed (see .gitignore and CONTRIBUTING.md):"
+            echo "$bad"; exit 1
+          fi
+          big=$(for f in $added; do [ -f "$f" ] && [ "$(stat -c%s "$f")" -gt 2000000 ] && echo "$f"; done || true)
+          if [ -n "$big" ]; then
+            echo "::error::Files larger than 2 MB (strip notebook outputs or keep the file out of git):"
+            echo "$big"; exit 1
+          fi
+          echo "OK"
+      - name: Commit messages follow the team rules
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          status=0
+          for sha in $(git rev-list --no-merges "$BASE"..HEAD); do
+            subject=$(git log -1 --format=%s "$sha")
+            if [ ${#subject} -gt 72 ]; then
+              echo "::error::$sha subject is ${#subject} chars (max 72): $subject"; status=1
+            fi
+            if git log -1 --format=%B "$sha" | grep -qiE '^co-authored-by:.*(claude|anthropic|copilot|chatgpt|openai)'; then
+              echo "::error::$sha has an AI co-author trailer; remove it"; status=1
+            fi
+          done
+          exit $status

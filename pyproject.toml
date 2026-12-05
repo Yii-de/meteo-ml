@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff==0.17.6"]
+dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6"]
 notebook = ["jupyter", "matplotlib", "tabulate"]
 docs = ["mkdocs-material", "mkdocstrings[python]"]
 
@@ -42,6 +42,19 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# Tests must be 100% offline: any real network call fails (unix sockets stay allowed for joblib/loky).
+addopts = "--disable-socket --allow-unix-socket"
+
+[tool.coverage.run]
+source = ["meteo"]
+branch = true
+relative_files = true
+
+[tool.coverage.report]
+# Ratchet: raise this as coverage grows; never lower it. Changed lines are held to 90% by diff-cover in CI.
+fail_under = 75
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 120
