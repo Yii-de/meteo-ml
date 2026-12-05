@@ -8,8 +8,9 @@ default "best match" switches from ERA5 to ECMWF IFS from 2017 onwards, which pu
 the training data (daily precipitation differs by several mm). ERA5 is published with a ~5 day delay, so
 the trailing incomplete bars are dropped.
 
-Pre-download every city x timeframe in config.yaml:
+Pre-download every city x timeframe in config.yaml, then append newly published days later on:
     python -m meteo.data --all
+    python -m meteo.data --all --update
 """
 
 from __future__ import annotations
@@ -31,6 +32,8 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "era5_seamless"  # ERA5-Land (0.1 deg) where available, ERA5 (0.25 deg) otherwise
+
+UPDATE_OVERLAP_DAYS = 10  # re-download this many days before the cache end to pick up revised bars
 
 RETRY_STATUS: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
@@ -335,21 +338,43 @@ def fetch_weather(
     return drop_incomplete_periods(df, timeframe)
 
 
+def merge_update(cached: pd.DataFrame, fresh: pd.DataFrame) -> pd.DataFrame:
+    """Append `fresh` bars to `cached`; where both have a bar, the freshly downloaded value wins."""
+    if fresh.empty:
+        return cached
+    merged = pd.concat([cached[cached.index < fresh.index[0]], fresh])
+    return merged[~merged.index.duplicated(keep="last")].sort_index()
+
+
 def load_weather(
     city: str,
     cfg: dict,
     timeframe: str = "1d",
     refresh: bool = False,
     clean: bool = True,
+    update: bool = False,
 ) -> pd.DataFrame:
     """Read cached Parquet for `city` and `timeframe` (fetching it if absent) and apply quality control.
 
     The cache keeps the raw download; QC runs on every load so rule changes never need a re-download.
+    With `update=True` only the days after the cache end (plus `UPDATE_OVERLAP_DAYS`) are downloaded.
     """
     model = cfg.get("openmeteo_model", DEFAULT_MODEL)
     path = cache_path(city, timeframe, model)
     if path.exists() and not refresh:
         df = validate_weather_frame(pd.read_parquet(path))
+        if update:
+            city_cfg = cfg["cities"][city]
+            start = (df.index[-1] - pd.Timedelta(days=UPDATE_OVERLAP_DAYS)).strftime("%Y-%m-%d")
+            fresh = fetch_weather(
+                lat=city_cfg["lat"], lon=city_cfg["lon"], timeframe=timeframe, since=start, model=model
+            )
+            n_before, last_before = len(df), df.index[-1]
+            df = merge_update(df, fresh)
+            logger.info(
+                "%s/%s: +%d bars (cache end %s -> %s)", city, timeframe, len(df) - n_before, last_before, df.index[-1]
+            )
+            df.to_parquet(path)
     else:
         city_cfg = cfg["cities"][city]
         df = fetch_weather(
@@ -375,6 +400,7 @@ def prefetch(
     cities: list[str] | None = None,
     timeframes: list[str] | None = None,
     refresh: bool = False,
+    update: bool = False,
 ) -> dict[tuple[str, str], int]:
     """Fill the Parquet cache for every requested city x timeframe; returns the bar count of each."""
     cities = list(cfg["cities"]) if cities is None else cities
@@ -382,7 +408,7 @@ def prefetch(
     counts = {}
     for city in cities:
         for tf in timeframes:
-            df = load_weather(city, cfg, timeframe=tf, refresh=refresh)
+            df = load_weather(city, cfg, timeframe=tf, refresh=refresh, update=update)
             counts[(city, tf)] = len(df)
             logger.info("%s/%s: %d bars (%s -> %s)", city, tf, len(df), df.index.min(), df.index.max())
     return counts
@@ -397,12 +423,17 @@ def main() -> None:
     ap.add_argument("--city", nargs="+", choices=list(cfg["cities"]), help="Cities to download")
     ap.add_argument("--tf", nargs="+", choices=list(cfg["timeframes"]), help="Timeframes to download")
     ap.add_argument("--refresh", action="store_true", help="Re-download even if a cache file exists")
+    ap.add_argument("--update", action="store_true", help="Download only days newer than the cache end")
     args = ap.parse_args()
     if not args.all and not args.city:
         ap.error("pass --all or at least one --city")
+    if args.refresh and args.update:
+        ap.error("--refresh and --update are mutually exclusive")
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    counts = prefetch(cfg, cities=None if args.all else args.city, timeframes=args.tf, refresh=args.refresh)
+    counts = prefetch(
+        cfg, cities=None if args.all else args.city, timeframes=args.tf, refresh=args.refresh, update=args.update
+    )
     for (city, tf), n in counts.items():
         print(f"{city:>8} {tf:>3}: {n:>7} bars -> {cache_path(city, tf, cfg.get('openmeteo_model', DEFAULT_MODEL))}")
 
