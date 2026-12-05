@@ -2,10 +2,14 @@
 
 Source: https://archive-api.open-meteo.com/v1/archive (ERA5 reanalysis, no API key required).
 For educational use only; raw data is not committed to git.
+
+Pre-download every city x timeframe in config.yaml:
+    python -m meteo.data --all
 """
 
 from __future__ import annotations
 
+import argparse
 import logging
 import time
 from collections.abc import Callable
@@ -225,3 +229,44 @@ def load_weather(
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path)
     return df
+
+
+def prefetch(
+    cfg: dict,
+    cities: list[str] | None = None,
+    timeframes: list[str] | None = None,
+    refresh: bool = False,
+) -> dict[tuple[str, str], int]:
+    """Fill the Parquet cache for every requested city x timeframe; returns the bar count of each."""
+    cities = list(cfg["cities"]) if cities is None else cities
+    timeframes = list(cfg["timeframes"]) if timeframes is None else timeframes
+    counts = {}
+    for city in cities:
+        for tf in timeframes:
+            df = load_weather(city, cfg, timeframe=tf, refresh=refresh)
+            counts[(city, tf)] = len(df)
+            logger.info("%s/%s: %d bars (%s -> %s)", city, tf, len(df), df.index.min(), df.index.max())
+    return counts
+
+
+def main() -> None:
+    from meteo.pipeline import load_config  # local import: pipeline depends on this module
+
+    cfg = load_config()
+    ap = argparse.ArgumentParser(description="Download and cache Open-Meteo history as Parquet.")
+    ap.add_argument("--all", action="store_true", help="All cities and timeframes in config.yaml")
+    ap.add_argument("--city", nargs="+", choices=list(cfg["cities"]), help="Cities to download")
+    ap.add_argument("--tf", nargs="+", choices=list(cfg["timeframes"]), help="Timeframes to download")
+    ap.add_argument("--refresh", action="store_true", help="Re-download even if a cache file exists")
+    args = ap.parse_args()
+    if not args.all and not args.city:
+        ap.error("pass --all or at least one --city")
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    counts = prefetch(cfg, cities=None if args.all else args.city, timeframes=args.tf, refresh=args.refresh)
+    for (city, tf), n in counts.items():
+        print(f"{city:>8} {tf:>3}: {n:>7} bars -> {cache_path(city, tf)}")
+
+
+if __name__ == "__main__":
+    main()
