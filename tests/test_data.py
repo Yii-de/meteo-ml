@@ -368,3 +368,74 @@ def test_load_weather_update_with_empty_cache_downloads_full_history(monkeypatch
 def test_cache_path_names_unpinned_model_best_match():
     assert data_mod.cache_path("a", "1d", None).name == "openmeteo_a_1d_best_match.parquet"
     assert data_mod.cache_path("a", "1h").name == "openmeteo_a_1h_era5_seamless.parquet"
+
+
+def test_trim_trailing_missing_returns_empty_when_nothing_is_published():
+    df = synthetic_weather(n=3)
+    df.iloc[:, 0] = float("nan")
+    assert trim_trailing_missing(df).empty
+
+
+def test_count_missing_bars_on_empty_frame_is_zero():
+    assert count_missing_bars(synthetic_weather(n=3).iloc[:0], "1d") == 0
+
+
+def test_quality_control_rejects_unknown_timeframe_and_tolerates_missing_columns():
+    df = synthetic_weather(n=5)
+    with pytest.raises(ValueError):
+        quality_control(df, "1w")
+
+    partial = df.drop(columns=["radiation", "humidity"])  # QC must not require every column
+    clean, report = quality_control(partial, "1d")
+    assert list(clean.columns) == list(partial.columns)
+    assert report["out_of_range"].sum() == 0
+
+
+def test_fetch_weather_reraises_network_error_after_last_retry(monkeypatch):
+    def always_down(url, params, timeout):
+        raise requests.ConnectionError("down")
+
+    monkeypatch.setattr(data_mod.requests, "get", always_down)
+    monkeypatch.setattr(data_mod.time, "sleep", lambda s: None)
+    with pytest.raises(requests.ConnectionError):
+        fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-05", max_retries=1)
+
+
+def _run_data_cli(monkeypatch, argv: list[str]) -> dict:
+    seen = {}
+
+    def fake_prefetch(cfg, cities=None, timeframes=None, refresh=False, update=False):
+        seen.update(cities=cities, timeframes=timeframes, refresh=refresh, update=update)
+        return pd.DataFrame(
+            [
+                {
+                    "city": "hanoi",
+                    "timeframe": "1d",
+                    "start": pd.Timestamp("2020-01-01"),
+                    "end": pd.Timestamp("2020-01-02"),
+                }
+            ]
+        )
+
+    monkeypatch.setattr(data_mod, "prefetch", fake_prefetch)
+    monkeypatch.setattr("sys.argv", ["meteo.data", *argv])
+    data_mod.main()
+    return seen
+
+
+def test_data_cli_all_and_city_selection(monkeypatch, capsys):
+    assert _run_data_cli(monkeypatch, ["--all", "--update"]) == {
+        "cities": None,
+        "timeframes": None,
+        "refresh": False,
+        "update": True,
+    }
+    seen = _run_data_cli(monkeypatch, ["--city", "hanoi", "dalat", "--tf", "1h", "--refresh"])
+    assert seen == {"cities": ["hanoi", "dalat"], "timeframes": ["1h"], "refresh": True, "update": False}
+    assert "quality report" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv", [[], ["--all", "--refresh", "--update"]])
+def test_data_cli_rejects_invalid_arguments(monkeypatch, argv):
+    with pytest.raises(SystemExit):
+        _run_data_cli(monkeypatch, argv)
