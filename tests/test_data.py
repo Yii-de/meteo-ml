@@ -1,7 +1,10 @@
 import pandas as pd
+import pytest
+import requests
 
+import meteo.data as data_mod
 from meteo.contracts import WEATHER_COLUMNS
-from meteo.data import drop_incomplete_periods, validate_weather_frame
+from meteo.data import _DAILY_VARS, drop_incomplete_periods, fetch_weather, validate_weather_frame, year_chunks
 from tests.helpers import synthetic_weather
 
 
@@ -21,3 +24,93 @@ def test_drop_incomplete_periods_removes_open_trailing_bar():
     trimmed = drop_incomplete_periods(df, timeframe="1d", now=now)
     assert len(trimmed) == 4
     assert trimmed.index[-1] == pd.Timestamp("2022-01-04T00:00:00Z")
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int = 200, payload: dict | None = None, headers: dict | None = None):
+        self.status_code = status_code
+        self._payload = payload or {}
+        self.headers = headers or {}
+
+    def json(self) -> dict:
+        return self._payload
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
+
+def _daily_payload(start: str, end: str) -> dict:
+    days = pd.date_range(start, end, freq="D")
+    cols = {api: [float(i) for i in range(len(days))] for api in _DAILY_VARS}
+    return {"daily": {"time": [d.strftime("%Y-%m-%d") for d in days], **cols}}
+
+
+def test_year_chunks_split_on_calendar_years():
+    assert year_chunks("2016-06-15", "2018-02-01") == [
+        ("2016-06-15", "2016-12-31"),
+        ("2017-01-01", "2017-12-31"),
+        ("2018-01-01", "2018-02-01"),
+    ]
+    assert year_chunks("2020-03-01", "2020-03-01") == [("2020-03-01", "2020-03-01")]
+    with pytest.raises(ValueError):
+        year_chunks("2021-01-02", "2021-01-01")
+
+
+def test_fetch_weather_downloads_one_request_per_year(monkeypatch):
+    calls = []
+
+    def fake_get(url, params, timeout):
+        calls.append((params["start_date"], params["end_date"]))
+        return _FakeResponse(payload=_daily_payload(params["start_date"], params["end_date"]))
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    df = fetch_weather(0.0, 0.0, timeframe="1d", since="2019-12-30", end_date="2021-01-02")
+
+    assert calls == [("2019-12-30", "2019-12-31"), ("2020-01-01", "2020-12-31"), ("2021-01-01", "2021-01-02")]
+    assert list(df.columns) == list(WEATHER_COLUMNS)
+    assert df.index.is_monotonic_increasing and df.index.is_unique
+    assert len(df) == 2 + 366 + 2
+    assert df.index[0] == pd.Timestamp("2019-12-30T00:00:00Z")
+
+
+def test_fetch_weather_retries_rate_limit_and_network_errors(monkeypatch):
+    responses = [
+        _FakeResponse(429, headers={"Retry-After": "5"}),
+        requests.ConnectionError("boom"),
+        _FakeResponse(payload=_daily_payload("2020-01-01", "2020-01-10")),
+    ]
+    waits = []
+
+    def fake_get(url, params, timeout):
+        r = responses.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    monkeypatch.setattr(data_mod.time, "sleep", waits.append)
+    df = fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-10", backoff=2.0)
+
+    assert len(df) == 10
+    assert waits == [5.0, 2.0]  # Retry-After honoured, then exponential backoff (2**1)
+
+
+def test_fetch_weather_gives_up_after_max_retries(monkeypatch):
+    monkeypatch.setattr(data_mod.requests, "get", lambda url, params, timeout: _FakeResponse(503))
+    monkeypatch.setattr(data_mod.time, "sleep", lambda s: None)
+    with pytest.raises(requests.HTTPError):
+        fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-10", max_retries=2)
+
+
+def test_fetch_weather_does_not_retry_client_errors(monkeypatch):
+    calls = []
+
+    def fake_get(url, params, timeout):
+        calls.append(1)
+        return _FakeResponse(400)
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    with pytest.raises(requests.HTTPError):
+        fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-10")
+    assert len(calls) == 1
