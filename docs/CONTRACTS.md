@@ -16,6 +16,17 @@ Mọi hàm tải dữ liệu (`load_weather`, `fetch_weather`) trả về `pd.Da
   - `wind_dir`: hướng gió 10m (độ, 0–360)
   - `radiation`: bức xạ ngắn mặt trời
 
+**Nguồn dữ liệu cố định:** `openmeteo_model: era5_seamless` trong `config.yaml` (ERA5-Land ~11km cho nhiệt độ/độ ẩm/điểm sương, ERA5 ~25km cho các biến còn lại).
+Không dùng "best match" mặc định của Open-Meteo: từ 2017 nó chuyển sang ECMWF IFS nên chuỗi bị đứt nguồn (lượng mưa ngày lệch vài mm).
+ERA5 trễ khoảng 5 ngày; các bar cuối chưa công bố bị cắt bỏ. Cache: `data/openmeteo_{city}_{tf}_{model}.parquet` (dữ liệu thô).
+
+**Bảo đảm sau QC** (`load_weather(..., clean=True)`, mặc định, xem `quality_control`):
+- Lưới thời gian đều (`1d` hoặc `1h`): bar bị thiếu được chèn thành dòng `NaN`, nên `shift(k)` luôn tương ứng đúng `k` bước thời gian.
+- Giá trị ngoài ngưỡng vật lý (`PHYSICAL_BOUNDS`) được đặt thành `NaN`; `dew_point <= temp`; `wind_dir` nằm trong `[0, 360)`.
+- Chỉ các biến trạng thái (`temp`, `humidity`, `dew_point`, `pressure`, `wind_*`) được forward-fill, tối đa `qc.max_ffill` bar. **Không bao giờ** lấp `precip` và `radiation`.
+- Mọi bước QC đều **causal** (theo từng điểm hoặc chỉ nhìn quá khứ): không nội suy, không làm mượt hai phía.
+- Có thể vẫn còn `NaN` (lỗ dài); `make_dataset` sẽ bỏ các dòng đó.
+
 ## 2. Feature & Label Contract (`meteo.features`, `meteo.labels`)
 
 - `build_features(df: pd.DataFrame, *, cross_city=None, rain_threshold_mm=1.0, timeframe=None) -> pd.DataFrame`
