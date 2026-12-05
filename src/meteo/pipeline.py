@@ -3,6 +3,7 @@
 Usage:
     python -m meteo.pipeline --city hanoi --tf 1d --task rain
     python -m meteo.pipeline --city hanoi --tf 1d --task rain --include-holdout   # Phase 4 only
+    python -m meteo.pipeline --all                                                  # every city x tf x task
 
 By default the data is cut at `holdout_start` (config.yaml) before features and labels are built, so
 nothing from the holdout period can influence model, feature or threshold selection.
@@ -263,6 +264,45 @@ def run_and_save(
     return summary, holdout
 
 
+def run_batch(
+    cfg: dict,
+    cities: list[str] | None = None,
+    timeframes: list[str] | None = None,
+    tasks: list[str] | None = None,
+    models: tuple[str, ...] | None = None,
+    refresh: bool = False,
+    include_holdout: bool = False,
+    results_dir: Path = RESULTS_DIR,
+) -> pd.DataFrame:
+    """Run every city x timeframe x task with default horizons; returns and saves one long table."""
+    frames = []
+    for city in cities or list(cfg["cities"]):
+        for tf in timeframes or list(cfg["timeframes"]):
+            for task in tasks or list(cfg["tasks"]):
+                chosen = None if models is None else tuple(m for m in models if m in MODEL_NAMES[task])
+                design, holdout = run_and_save(
+                    city,
+                    tf,
+                    task,
+                    cfg,
+                    models=chosen,
+                    refresh=refresh,
+                    include_holdout=include_holdout,
+                    results_dir=results_dir,
+                )
+                for period, table in (("design", design), ("holdout", holdout)):
+                    if table is not None and not table.empty:
+                        frames.append(table.reset_index().assign(city=city, timeframe=tf, task=task, period=period))
+
+    keys = ["city", "timeframe", "task", "period", "model"]
+    combined = pd.concat(frames, ignore_index=True)
+    combined = combined[keys + [c for c in combined.columns if c not in keys]]
+    results_dir.mkdir(parents=True, exist_ok=True)
+    combined.to_csv(results_dir / "all_summary.csv", index=False)
+    print(f"\nSaved combined table ({len(combined)} rows) to {results_dir}/all_summary.csv")
+    return combined
+
+
 def main() -> None:
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__)
@@ -277,7 +317,15 @@ def main() -> None:
         action="store_true",
         help=f"Also evaluate the holdout period (>= {cfg['holdout_start']}). Phase 4 only: run once, frozen config.",
     )
+    ap.add_argument("--all", action="store_true", help="Run every city x timeframe x task with default horizons")
     args = ap.parse_args()
+    models = tuple(args.models) if args.models else None
+
+    if args.all:
+        if args.horizon is not None:
+            ap.error("--horizon cannot be combined with --all (default horizons per timeframe are used)")
+        run_batch(cfg, models=models, refresh=args.refresh, include_holdout=args.include_holdout)
+        return
 
     run_and_save(
         args.city,
@@ -285,7 +333,7 @@ def main() -> None:
         args.task,
         cfg,
         horizon=args.horizon,
-        models=tuple(args.models) if args.models else None,
+        models=models,
         refresh=args.refresh,
         include_holdout=args.include_holdout,
     )
