@@ -90,8 +90,10 @@ look-ahead, breaking change, keyword-only as-is; do not translate them word for 
 | **Tổng** | **<score>/100** | |
 ```
 
-`<exact model ID>` is the model running this review as given in your system context (e.g. `claude-opus-5-5`).
-Never guess it or write a family name only.
+`<exact model ID>` is the model running this review as given in your system context or tool settings
+(e.g. `claude-opus-5-5`, `claude-sonnet-5-5`). Any AI model can run this skill; if you do not know your exact
+model ID, ask the user instead of guessing, and never write a family name only. Scores from different models are
+not interchangeable, which is why the model ID is part of every verdict.
 
 ## 6. Publish (confirm with the user first)
 
