@@ -281,6 +281,8 @@ def run_batch(
         for tf in timeframes or list(cfg["timeframes"]):
             for task in tasks or list(cfg["tasks"]):
                 chosen = None if models is None else tuple(m for m in models if m in MODEL_NAMES[task])
+                if chosen == ():
+                    continue
                 design, holdout = run_and_save(
                     city,
                     tf,
@@ -296,6 +298,8 @@ def run_batch(
                         frames.append(table.reset_index().assign(city=city, timeframe=tf, task=task, period=period))
 
     keys = ["city", "timeframe", "task", "period", "model"]
+    if not frames:
+        raise ValueError(f"No experiments ran: none of models={models} is available for the selected tasks.")
     combined = pd.concat(frames, ignore_index=True)
     combined = combined[keys + [c for c in combined.columns if c not in keys]]
     results_dir.mkdir(parents=True, exist_ok=True)

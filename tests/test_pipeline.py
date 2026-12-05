@@ -1,6 +1,7 @@
 import json
 
 import pandas as pd
+import pytest
 
 import meteo.pipeline as pipeline
 from meteo.pipeline import (
@@ -137,3 +138,13 @@ def test_run_experiment_passes_config_threshold_and_timeframe_to_features(monkey
     monkeypatch.setattr(pipeline, "build_features", spy)
     run_experiment(synthetic_weather(n=160), "1d", "rain", "linear", cfg, horizon=1)
     assert seen == {"rain_threshold_mm": 2.5, "timeframe": "1d"}
+
+
+def test_run_batch_raises_clear_error_when_no_model_matches(monkeypatch, tmp_path):
+    cfg = _small_cfg()
+    cfg["cities"] = {"hanoi": cfg["cities"]["hanoi"]}
+    cfg["timeframes"] = ["1d"]
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: synthetic_weather(n=200))
+
+    with pytest.raises(ValueError, match="No experiments ran"):
+        run_batch(cfg, models=("no_such_model",), results_dir=tmp_path)
