@@ -160,12 +160,16 @@ def test_log_missing_warns_per_city_without_filling(caplog):
     assert df["humidity"].isna().sum() == 1
 
 
-def test_prefetch_caches_every_city_and_timeframe(monkeypatch, tmp_path):
+def test_prefetch_caches_every_city_and_timeframe_and_reports_quality(monkeypatch, tmp_path):
     calls = []
 
     def fake_fetch(lat, lon, timeframe, since, model):
         calls.append((lat, timeframe))
-        return synthetic_weather(n=5, freq="D" if timeframe == "1d" else "h")
+        df = synthetic_weather(n=6, freq="D" if timeframe == "1d" else "h")
+        if lat == 2:
+            df = df.drop(df.index[2])  # one absent bar for city b
+            df.iloc[0, df.columns.get_loc("humidity")] = 140.0
+        return df
 
     monkeypatch.setattr(data_mod, "DATA_DIR", tmp_path)
     monkeypatch.setattr(data_mod, "fetch_weather", fake_fetch)
@@ -175,14 +179,19 @@ def test_prefetch_caches_every_city_and_timeframe(monkeypatch, tmp_path):
         "cities": {"a": {"lat": 1, "lon": 1}, "b": {"lat": 2, "lon": 2}},
     }
 
-    counts = prefetch(cfg)
-    assert counts == {("a", "1d"): 5, ("a", "1h"): 5, ("b", "1d"): 5, ("b", "1h"): 5}
+    report = prefetch(cfg).set_index(["city", "timeframe"])
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "openmeteo_a_1d_era5_seamless.parquet",
         "openmeteo_a_1h_era5_seamless.parquet",
         "openmeteo_b_1d_era5_seamless.parquet",
         "openmeteo_b_1h_era5_seamless.parquet",
+        "quality_report.csv",
     ]
+    assert report.loc[("a", "1d"), "bars"] == 6
+    assert report.loc[("a", "1d"), ["bars_inserted", "out_of_range", "remaining_nan"]].sum() == 0
+    assert report.loc[("b", "1d"), "bars"] == 6
+    assert report.loc[("b", "1d"), "bars_inserted"] == 1
+    assert report.loc[("b", "1d"), "out_of_range"] == 1
 
     prefetch(cfg, cities=["a"], timeframes=["1d"])  # cached: no new download
     assert len(calls) == 4

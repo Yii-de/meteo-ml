@@ -401,17 +401,44 @@ def prefetch(
     timeframes: list[str] | None = None,
     refresh: bool = False,
     update: bool = False,
-) -> dict[tuple[str, str], int]:
-    """Fill the Parquet cache for every requested city x timeframe; returns the bar count of each."""
+) -> pd.DataFrame:
+    """Fill the Parquet cache for every requested city x timeframe and return a data quality report.
+
+    One row per city/timeframe: bar count, date range, days behind today, and the QC actions that
+    `load_weather` applies (absent bars inserted, out-of-range values, dew point caps, filled values,
+    NaN left after QC). The report is also written to `data/quality_report.csv`.
+    """
     cities = list(cfg["cities"]) if cities is None else cities
     timeframes = list(cfg["timeframes"]) if timeframes is None else timeframes
-    counts = {}
+    model = cfg.get("openmeteo_model", DEFAULT_MODEL)
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    rows = []
     for city in cities:
         for tf in timeframes:
-            df = load_weather(city, cfg, timeframe=tf, refresh=refresh, update=update)
-            counts[(city, tf)] = len(df)
-            logger.info("%s/%s: %d bars (%s -> %s)", city, tf, len(df), df.index.min(), df.index.max())
-    return counts
+            raw = load_weather(city, cfg, timeframe=tf, refresh=refresh, update=update, clean=False)
+            max_ffill = cfg.get("qc", {}).get("max_ffill", {}).get(tf)
+            clean, qc = quality_control(raw, tf, max_ffill=max_ffill)
+            rows.append(
+                {
+                    "city": city,
+                    "timeframe": tf,
+                    "model": model,
+                    "bars": len(clean),
+                    "start": clean.index.min(),
+                    "end": clean.index.max(),
+                    "days_behind": (today - clean.index.max().normalize()).days,
+                    "bars_inserted": qc.attrs["bars_inserted"],
+                    "out_of_range": int(qc["out_of_range"].sum()),
+                    "dew_point_capped": int(qc["dew_point_capped"].sum()),
+                    "filled": int(qc["filled"].sum()),
+                    "remaining_nan": int(qc["remaining_nan"].sum()),
+                }
+            )
+            log_quality(qc, city, tf)
+    report = pd.DataFrame(rows)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    report.to_csv(DATA_DIR / "quality_report.csv", index=False)
+    return report
 
 
 def main() -> None:
@@ -431,11 +458,12 @@ def main() -> None:
         ap.error("--refresh and --update are mutually exclusive")
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    counts = prefetch(
+    report = prefetch(
         cfg, cities=None if args.all else args.city, timeframes=args.tf, refresh=args.refresh, update=args.update
     )
-    for (city, tf), n in counts.items():
-        print(f"{city:>8} {tf:>3}: {n:>7} bars -> {cache_path(city, tf, cfg.get('openmeteo_model', DEFAULT_MODEL))}")
+    with pd.option_context("display.width", 200, "display.max_columns", None):
+        print(report.assign(start=report["start"].dt.date, end=report["end"].dt.date).to_string(index=False))
+    print(f"\nCache: {DATA_DIR} · quality report: {DATA_DIR / 'quality_report.csv'}")
 
 
 if __name__ == "__main__":
