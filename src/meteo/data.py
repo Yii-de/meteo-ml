@@ -363,8 +363,11 @@ def load_weather(
     """
     model = cfg.get("openmeteo_model", DEFAULT_MODEL)
     path = cache_path(city, timeframe, model)
-    if path.exists() and not refresh:
-        df = validate_weather_frame(pd.read_parquet(path))
+    df = validate_weather_frame(pd.read_parquet(path)) if path.exists() and not refresh else None
+    if df is not None and df.empty:
+        logger.warning("%s/%s: cache %s is empty; downloading the full history", city, timeframe, path.name)
+        df = None
+    if df is not None:
         if update:
             city_cfg = cfg["cities"][city]
             start = (df.index[-1] - pd.Timedelta(days=UPDATE_OVERLAP_DAYS)).strftime("%Y-%m-%d")
