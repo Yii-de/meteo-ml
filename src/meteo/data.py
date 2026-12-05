@@ -1,7 +1,12 @@
 """Download historical weather data from Open-Meteo Archive API and cache as Parquet.
 
-Source: https://archive-api.open-meteo.com/v1/archive (ERA5 reanalysis, no API key required).
+Source: https://archive-api.open-meteo.com/v1/archive (no API key required).
 For educational use only; raw data is not committed to git.
+
+The reanalysis model is pinned (`openmeteo_model` in config.yaml, default `era5_seamless`). Open-Meteo's
+default "best match" switches from ERA5 to ECMWF IFS from 2017 onwards, which puts a source break inside
+the training data (daily precipitation differs by several mm). ERA5 is published with a ~5 day delay, so
+the trailing incomplete bars are dropped.
 
 Pre-download every city x timeframe in config.yaml:
     python -m meteo.data --all
@@ -24,6 +29,8 @@ ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_MODEL = "era5_seamless"  # ERA5-Land (0.1 deg) where available, ERA5 (0.25 deg) otherwise
 
 RETRY_STATUS: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
@@ -50,8 +57,19 @@ _HOURLY_VARS: dict[str, str] = {
 }
 
 
-def cache_path(city: str, timeframe: str) -> Path:
-    return DATA_DIR / f"openmeteo_{city}_{timeframe}.parquet"
+def cache_path(city: str, timeframe: str, model: str = DEFAULT_MODEL) -> Path:
+    return DATA_DIR / f"openmeteo_{city}_{timeframe}_{model}.parquet"
+
+
+def trim_trailing_missing(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop bars at the end of the series that still miss any variable (reanalysis publication delay)."""
+    complete = df.notna().all(axis=1).to_numpy()
+    if complete.all():
+        return df
+    if not complete.any():
+        return df.iloc[:0]
+    last = len(complete) - 1 - complete[::-1].argmax()
+    return df.iloc[: last + 1]
 
 
 def drop_incomplete_periods(df: pd.DataFrame, timeframe: str, now: pd.Timestamp | None = None) -> pd.DataFrame:
@@ -173,8 +191,11 @@ def fetch_weather(
     timeout: int = 30,
     max_retries: int = 4,
     backoff: float = 2.0,
+    model: str | None = DEFAULT_MODEL,
 ) -> pd.DataFrame:
     """Fetch historical weather from Open-Meteo Archive API and normalize to WEATHER_COLUMNS.
+
+    `model` pins the reanalysis dataset (`None` uses Open-Meteo's mixed "best match").
 
     The range is downloaded one calendar year at a time so long hourly series (~87k bars since 2016)
     do not hit timeouts or rate limits; each request is retried with exponential backoff.
@@ -197,13 +218,15 @@ def fetch_weather(
             section: ",".join(var_map.keys()),
             "timezone": "UTC",
         }
+        if model:
+            params["models"] = model
         payload = _get_json_with_retry(params, timeout=timeout, max_retries=max_retries, backoff=backoff)[section]
         frames.append(pd.DataFrame(payload))
 
     df = pd.concat(frames, ignore_index=True).rename(columns=var_map)
     df["time"] = pd.to_datetime(df["time"], utc=True)
     df = df.drop_duplicates(subset="time", keep="last").set_index("time")
-    df = validate_weather_frame(df)
+    df = trim_trailing_missing(validate_weather_frame(df))
     return drop_incomplete_periods(df, timeframe)
 
 
@@ -214,7 +237,8 @@ def load_weather(
     refresh: bool = False,
 ) -> pd.DataFrame:
     """Read cached Parquet for `city` and `timeframe`, or fetch from Open-Meteo if absent."""
-    path = cache_path(city, timeframe)
+    model = cfg.get("openmeteo_model", DEFAULT_MODEL)
+    path = cache_path(city, timeframe, model)
     if path.exists() and not refresh:
         return validate_weather_frame(pd.read_parquet(path))
 
@@ -224,6 +248,7 @@ def load_weather(
         lon=city_cfg["lon"],
         timeframe=timeframe,
         since=cfg["since"],
+        model=model,
     )
     log_missing(df, city, timeframe)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -265,7 +290,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     counts = prefetch(cfg, cities=None if args.all else args.city, timeframes=args.tf, refresh=args.refresh)
     for (city, tf), n in counts.items():
-        print(f"{city:>8} {tf:>3}: {n:>7} bars -> {cache_path(city, tf)}")
+        print(f"{city:>8} {tf:>3}: {n:>7} bars -> {cache_path(city, tf, cfg.get('openmeteo_model', DEFAULT_MODEL))}")
 
 
 if __name__ == "__main__":

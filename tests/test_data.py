@@ -12,6 +12,7 @@ from meteo.data import (
     log_missing,
     missing_report,
     prefetch,
+    trim_trailing_missing,
     validate_weather_frame,
     year_chunks,
 )
@@ -159,7 +160,7 @@ def test_log_missing_warns_per_city_without_filling(caplog):
 def test_prefetch_caches_every_city_and_timeframe(monkeypatch, tmp_path):
     calls = []
 
-    def fake_fetch(lat, lon, timeframe, since):
+    def fake_fetch(lat, lon, timeframe, since, model):
         calls.append((lat, timeframe))
         return synthetic_weather(n=5, freq="D" if timeframe == "1d" else "h")
 
@@ -174,11 +175,47 @@ def test_prefetch_caches_every_city_and_timeframe(monkeypatch, tmp_path):
     counts = prefetch(cfg)
     assert counts == {("a", "1d"): 5, ("a", "1h"): 5, ("b", "1d"): 5, ("b", "1h"): 5}
     assert sorted(p.name for p in tmp_path.iterdir()) == [
-        "openmeteo_a_1d.parquet",
-        "openmeteo_a_1h.parquet",
-        "openmeteo_b_1d.parquet",
-        "openmeteo_b_1h.parquet",
+        "openmeteo_a_1d_era5_seamless.parquet",
+        "openmeteo_a_1h_era5_seamless.parquet",
+        "openmeteo_b_1d_era5_seamless.parquet",
+        "openmeteo_b_1h_era5_seamless.parquet",
     ]
 
     prefetch(cfg, cities=["a"], timeframes=["1d"])  # cached: no new download
     assert len(calls) == 4
+
+
+def test_fetch_weather_pins_reanalysis_model(monkeypatch):
+    seen = []
+
+    def fake_get(url, params, timeout):
+        seen.append(params.get("models"))
+        return _FakeResponse(payload=_daily_payload(params["start_date"], params["end_date"]))
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-05")
+    fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-05", model=None)
+    assert seen == ["era5_seamless", None]
+
+
+def test_fetch_weather_drops_trailing_bars_not_yet_published(monkeypatch):
+    def fake_get(url, params, timeout):
+        payload = _daily_payload(params["start_date"], params["end_date"])
+        for col in _DAILY_VARS:
+            payload["daily"][col][-3:] = [None] * 3  # ERA5 publication delay
+        return _FakeResponse(payload=payload)
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    df = fetch_weather(0.0, 0.0, timeframe="1d", since="2020-01-01", end_date="2020-01-10")
+    assert df.index[-1] == pd.Timestamp("2020-01-07T00:00:00Z")
+    assert not df.isna().any().any()
+
+
+def test_trim_trailing_missing_keeps_interior_gaps():
+    df = synthetic_weather(n=6)
+    df.iloc[2, 0] = float("nan")  # interior gap: kept for QC to handle
+    df.iloc[5, 3] = float("nan")  # partially published last bar: dropped
+    out = trim_trailing_missing(df)
+    assert len(out) == 5
+    assert out.iloc[2].isna().any()
+    assert trim_trailing_missing(df.iloc[:0]).empty
