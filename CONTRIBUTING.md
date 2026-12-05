@@ -42,6 +42,24 @@ pytest
 - **Tests must not access the network**: always use synthetic weather fixtures (`_synthetic_weather()`).
 - Never commit raw data (`data/`), experiment outputs (`results/`), or secrets.
 
+## CI gates (every pull request)
+
+| Job | Fails when |
+|---|---|
+| Lint | `ruff check .` or `ruff format --check .` fails |
+| Test (Python 3.11 / 3.12 / 3.13) | a test fails, a test touches the network (`pytest-socket`), or total coverage drops below `fail_under` in `pyproject.toml` |
+| Tests cover changed lines | less than **90%** of the lines your PR adds or changes under `src/` are executed by tests (`diff-cover`) |
+| Source changes come with tests | `src/meteo/` changed but nothing under `tests/` did (the Tech Lead may add the `no-tests-needed` label for pure refactors) |
+| Repo hygiene | `data/`, `results/`, `*.parquet`, `.env`, coverage files or files > 2 MB are committed; a commit subject is > 72 characters; a commit has an AI co-author trailer |
+
+Run the same checks locally before pushing:
+
+```bash
+ruff check . && ruff format --check .
+pytest --cov --cov-report=xml
+diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
+```
+
 ## Methodology rules (required for experiments)
 
 1. **No look-ahead.** Features at time `t` may only use observations up to `t`, verified by `test_features_do_not_use_future_data`.
