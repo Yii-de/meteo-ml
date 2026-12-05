@@ -363,3 +363,8 @@ def test_load_weather_update_with_empty_cache_downloads_full_history(monkeypatch
 
     assert calls == ["2022-01-01"]
     assert len(df) == 8
+
+
+def test_cache_path_names_unpinned_model_best_match():
+    assert data_mod.cache_path("a", "1d", None).name == "openmeteo_a_1d_best_match.parquet"
+    assert data_mod.cache_path("a", "1h").name == "openmeteo_a_1h_era5_seamless.parquet"
