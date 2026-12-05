@@ -101,3 +101,43 @@ jobs:
             exit 1
           fi
           echo "OK"
+
+  hygiene:
+    name: Repo hygiene
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: No data, results, caches or large files committed
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          added=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD)
+          bad=$(echo "$added" | grep -E '^(data|results|\.venv)/|\.(parquet|pkl|joblib|h5|zip)$|(^|/)\.env$|coverage\.xml$|^\.coverage$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::These files must not be committed (see .gitignore and CONTRIBUTING.md):"
+            echo "$bad"; exit 1
+          fi
+          big=$(for f in $added; do [ -f "$f" ] && [ "$(stat -c%s "$f")" -gt 2000000 ] && echo "$f"; done || true)
+          if [ -n "$big" ]; then
+            echo "::error::Files larger than 2 MB (strip notebook outputs or keep the file out of git):"
+            echo "$big"; exit 1
+          fi
+          echo "OK"
+      - name: Commit messages follow the team rules
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          status=0
+          for sha in $(git rev-list --no-merges "$BASE"..HEAD); do
+            subject=$(git log -1 --format=%s "$sha")
+            if [ ${#subject} -gt 72 ]; then
+              echo "::error::$sha subject is ${#subject} chars (max 72): $subject"; status=1
+            fi
+            if git log -1 --format=%B "$sha" | grep -qiE '^co-authored-by:.*(claude|anthropic|copilot|chatgpt|openai)'; then
+              echo "::error::$sha has an AI co-author trailer; remove it"; status=1
+            fi
+          done
+          exit $status
