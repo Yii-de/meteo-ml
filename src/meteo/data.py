@@ -6,6 +6,9 @@ For educational use only; raw data is not committed to git.
 
 from __future__ import annotations
 
+import logging
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +18,10 @@ from meteo.contracts import WEATHER_COLUMNS
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+
+logger = logging.getLogger(__name__)
+
+RETRY_STATUS: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
 _DAILY_VARS: dict[str, str] = {
     "temperature_2m_mean": "temp",
@@ -68,6 +75,48 @@ def validate_weather_frame(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[:, list(WEATHER_COLUMNS)].sort_index().astype(float)
 
 
+def year_chunks(start_date: str, end_date: str) -> list[tuple[str, str]]:
+    """Split the inclusive date range [start_date, end_date] into calendar-year chunks."""
+    start, end = pd.Timestamp(start_date), pd.Timestamp(end_date)
+    if start > end:
+        raise ValueError(f"start_date {start_date} is after end_date {end_date}.")
+    chunks = []
+    cur = start
+    while cur <= end:
+        chunk_end = min(pd.Timestamp(year=cur.year, month=12, day=31), end)
+        chunks.append((cur.strftime("%Y-%m-%d"), chunk_end.strftime("%Y-%m-%d")))
+        cur = chunk_end + pd.Timedelta(days=1)
+    return chunks
+
+
+def _get_json_with_retry(
+    params: dict,
+    timeout: int = 30,
+    max_retries: int = 4,
+    backoff: float = 2.0,
+    sleep: Callable[[float], None] | None = None,
+) -> dict:
+    """GET the archive endpoint, retrying network errors, 429 and 5xx with exponential backoff."""
+    for attempt in range(max_retries + 1):
+        try:
+            resp = requests.get(ARCHIVE_URL, params=params, timeout=timeout)
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            if attempt == max_retries:
+                raise
+            reason, wait = repr(exc), backoff**attempt
+        else:
+            if resp.status_code not in RETRY_STATUS or attempt == max_retries:
+                resp.raise_for_status()
+                return resp.json()
+            reason, wait = f"HTTP {resp.status_code}", backoff**attempt
+            retry_after = resp.headers.get("Retry-After")
+            if retry_after is not None and retry_after.isdigit():
+                wait = max(wait, float(retry_after))
+        logger.warning("Open-Meteo request failed (%s); retry %d/%d in %.1fs", reason, attempt + 1, max_retries, wait)
+        (sleep or time.sleep)(wait)
+    raise RuntimeError("unreachable")  # pragma: no cover
+
+
 def fetch_weather(
     lat: float,
     lon: float,
@@ -75,8 +124,14 @@ def fetch_weather(
     since: str = "2016-01-01",
     end_date: str | None = None,
     timeout: int = 30,
+    max_retries: int = 4,
+    backoff: float = 2.0,
 ) -> pd.DataFrame:
-    """Fetch historical weather from Open-Meteo Archive API and normalize to WEATHER_COLUMNS."""
+    """Fetch historical weather from Open-Meteo Archive API and normalize to WEATHER_COLUMNS.
+
+    The range is downloaded one calendar year at a time so long hourly series (~87k bars since 2016)
+    do not hit timeouts or rate limits; each request is retried with exponential backoff.
+    """
     if timeframe not in ("1d", "1h"):
         raise ValueError(f"Unsupported timeframe: {timeframe}. Expected '1d' or '1h'.")
 
@@ -85,21 +140,22 @@ def fetch_weather(
 
     var_map = _DAILY_VARS if timeframe == "1d" else _HOURLY_VARS
     section = "daily" if timeframe == "1d" else "hourly"
-    params = {
-        "latitude": lat,
-        "longitude": lon,
-        "start_date": since,
-        "end_date": end_date,
-        section: ",".join(var_map.keys()),
-        "timezone": "UTC",
-    }
-    resp = requests.get(ARCHIVE_URL, params=params, timeout=timeout)
-    resp.raise_for_status()
-    payload = resp.json()[section]
+    frames = []
+    for chunk_start, chunk_end in year_chunks(since, end_date):
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "start_date": chunk_start,
+            "end_date": chunk_end,
+            section: ",".join(var_map.keys()),
+            "timezone": "UTC",
+        }
+        payload = _get_json_with_retry(params, timeout=timeout, max_retries=max_retries, backoff=backoff)[section]
+        frames.append(pd.DataFrame(payload))
 
-    df = pd.DataFrame(payload).rename(columns=var_map)
+    df = pd.concat(frames, ignore_index=True).rename(columns=var_map)
     df["time"] = pd.to_datetime(df["time"], utc=True)
-    df = df.set_index("time")
+    df = df.drop_duplicates(subset="time", keep="last").set_index("time")
     df = validate_weather_frame(df)
     return drop_incomplete_periods(df, timeframe)
 
