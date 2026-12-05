@@ -95,7 +95,8 @@ def run_experiment(
     prob_thr = float(cfg.get("prob_threshold", 0.5))
     wf_cfg = cfg["walk_forward"]
 
-    X, y, _ = make_dataset(build_features(weather), weather, task=task, horizon=horizon, rain_threshold_mm=rain_thr)
+    features = build_features(weather, rain_threshold_mm=rain_thr, timeframe=timeframe)
+    X, y, _ = make_dataset(features, weather, task=task, horizon=horizon, rain_threshold_mm=rain_thr)
     wf = run_walk_forward(
         model_name=model,
         task=task,

@@ -122,3 +122,18 @@ def test_run_batch_combines_every_city_timeframe_task(monkeypatch, tmp_path):
     assert set(table["period"]) == {"design", "holdout"}
     saved = pd.read_csv(tmp_path / "all_summary.csv")
     assert len(saved) == len(table)
+
+
+def test_run_experiment_passes_config_threshold_and_timeframe_to_features(monkeypatch):
+    cfg = _small_cfg()
+    cfg["rain_threshold_mm"] = 2.5
+    seen = {}
+    real = pipeline.build_features
+
+    def spy(df, **kwargs):
+        seen.update(kwargs)
+        return real(df, **kwargs)
+
+    monkeypatch.setattr(pipeline, "build_features", spy)
+    run_experiment(synthetic_weather(n=160), "1d", "rain", "linear", cfg, horizon=1)
+    assert seen == {"rain_threshold_mm": 2.5, "timeframe": "1d"}
