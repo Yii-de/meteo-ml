@@ -333,3 +333,16 @@ def test_quality_control_rejects_out_of_range_wind_direction_instead_of_wrapping
     assert clean["wind_dir"].iloc[:2].isna().all()
     assert report.loc["wind_dir", "out_of_range"] == 2
     assert clean["wind_dir"].iloc[2:].to_list() == [0.0, 90.0]
+
+
+def test_quality_control_caps_dew_point_after_forward_fill():
+    """A forward-filled dew point must not exceed a lower temperature observed at the same bar."""
+    df = synthetic_weather(n=3, freq="h")
+    df["temp"] = [25.0, 20.0, 20.0]
+    df["dew_point"] = [22.0, float("nan"), 18.0]
+    clean, report = quality_control(df, "1h", max_ffill=3)
+
+    assert (clean["dew_point"] <= clean["temp"]).all()
+    assert clean["dew_point"].iloc[1] == 20.0
+    assert report.loc["dew_point", "filled"] == 1
+    assert report.loc["dew_point", "dew_point_capped"] == 1
