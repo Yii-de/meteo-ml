@@ -1,4 +1,7 @@
 data_source: open-meteo
+# Pin one reanalysis for the whole series. Open-Meteo's default "best match" switches to ECMWF IFS from
+# 2017 (source break: daily precip differs by several mm). era5_seamless = ERA5-Land + ERA5, ~5 day delay.
+openmeteo_model: era5_seamless
 cities:
   hanoi:
     name: Hanoi
