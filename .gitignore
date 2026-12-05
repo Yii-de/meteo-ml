@@ -7,3 +7,6 @@ __pycache__/
 data/
 results/
 site/
+.coverage
+coverage.xml
+htmlcov/
