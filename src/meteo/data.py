@@ -156,15 +156,16 @@ def quality_control(
         out = out.reindex(grid)
         out.index.name = df.index.name
 
-    # 2. Physical bounds (wind_dir 360 is the same as 0).
-    if "wind_dir" in out:
-        out["wind_dir"] = out["wind_dir"] % 360.0
+    # 2. Physical bounds first, so impossible values (e.g. wind_dir -50 or 720) become NaN instead of
+    #    being wrapped into a valid-looking angle; only then map the valid 360 deg onto 0 deg.
     for col, (lo, hi) in PHYSICAL_BOUNDS[timeframe].items():
         if col not in out:
             continue
         bad = (out[col] < lo) | (out[col] > hi)
         report.loc[col, "out_of_range"] = int(bad.sum())
         out.loc[bad, col] = float("nan")
+    if "wind_dir" in out:
+        out["wind_dir"] = out["wind_dir"] % 360.0
 
     # 3. Dew point cannot exceed air temperature (supersaturation is a rounding artefact).
     if {"temp", "dew_point"} <= set(out.columns):
