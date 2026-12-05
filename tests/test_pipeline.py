@@ -9,6 +9,7 @@ from meteo.pipeline import (
     period_summary,
     run_all,
     run_and_save,
+    run_batch,
     run_experiment,
     slice_period,
 )
@@ -106,3 +107,18 @@ def test_run_and_save_writes_csvs_and_metadata(monkeypatch, tmp_path):
     assert meta["include_holdout"] is False
     assert meta["models"]["linear"]["n_folds"] >= 1
     assert meta["models"]["linear"]["last_prediction"] < "2022-04-01"
+
+
+def test_run_batch_combines_every_city_timeframe_task(monkeypatch, tmp_path):
+    cfg = _small_cfg()
+    cfg["cities"] = {"hanoi": cfg["cities"]["hanoi"], "danang": cfg["cities"]["danang"]}
+    cfg["timeframes"] = ["1d"]
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: synthetic_weather(n=200))
+
+    table = run_batch(cfg, models=("climatology", "linear"), include_holdout=True, results_dir=tmp_path)
+
+    assert list(table.columns[:5]) == ["city", "timeframe", "task", "period", "model"]
+    assert len(table) == 2 * 1 * 2 * 2 * 2  # cities x tf x tasks x periods x models
+    assert set(table["period"]) == {"design", "holdout"}
+    saved = pd.read_csv(tmp_path / "all_summary.csv")
+    assert len(saved) == len(table)
