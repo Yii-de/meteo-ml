@@ -7,8 +7,12 @@ The optimal Bayes action triggers when forecast probability p >= C / L.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import numpy as np
 import pandas as pd
+
+DEFAULT_COST_LOSS_RATIOS: tuple[float, ...] = tuple(round(0.05 * i, 2) for i in range(1, 20))
 
 
 def expected_expense(y_true: pd.Series | np.ndarray, proba: pd.Series | np.ndarray, cost_loss_ratio: float) -> float:
@@ -37,3 +41,27 @@ def economic_value(
         return float("nan")
     e_model = expected_expense(yt, proba, cost_loss_ratio)
     return float((e_clim - e_model) / denom)
+
+
+def cost_loss_curve(
+    y_true: pd.Series | np.ndarray,
+    proba: pd.Series | np.ndarray,
+    climatology_rate: float | None = None,
+    ratios: Iterable[float] = DEFAULT_COST_LOSS_RATIOS,
+) -> pd.DataFrame:
+    """Evaluate expected expense and Richardson Economic Value across `cost_loss_ratio` values."""
+    ratio_list = [float(r) for r in ratios]
+    if not ratio_list:
+        raise ValueError("ratios must not be empty.")
+    yt = np.asarray(y_true, dtype=int)
+    p = np.asarray(proba, dtype=float)
+    clim = float(np.mean(yt)) if climatology_rate is None else float(climatology_rate)
+    rows = [
+        {
+            "cost_loss_ratio": r,
+            "expected_expense": expected_expense(yt, p, r),
+            "economic_value": economic_value(yt, p, clim, r),
+        }
+        for r in ratio_list
+    ]
+    return pd.DataFrame(rows)
