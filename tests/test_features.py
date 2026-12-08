@@ -245,3 +245,36 @@ def test_non_positive_horizons_are_rejected(horizon):
         rain_label(df["precip"], horizon=horizon)
     with pytest.raises(ValueError):
         make_dataset(build_features(df), df, task="rain", horizon=horizon)
+
+
+def test_cross_city_skips_a_separately_loaded_frame_of_the_local_city_by_name():
+    """A distinct-but-equal frame under the local city's key must not produce `x_<city>_*` columns."""
+    df = synthetic_weather(n=60, seed=0)
+    reloaded = df.copy()  # same city loaded a second time: `reloaded is df` is False
+    neighbours = {"hanoi": reloaded, "danang": synthetic_weather(n=60, seed=1)}
+
+    by_object = build_features(df, cross_city=neighbours)
+    by_name = build_features(df, cross_city=neighbours, city="hanoi")
+
+    assert any(c.startswith("x_hanoi_") for c in by_object.columns)  # old behaviour, no city given
+    assert not any(c.startswith("x_hanoi_") for c in by_name.columns)
+    assert any(c.startswith("x_danang_") for c in by_name.columns)
+
+
+def test_pressure_tendency_with_interior_nan_stays_causal_and_finite_elsewhere():
+    """A NaN pressure reading gives a partial-window tendency but never leaks future values."""
+    df = synthetic_weather(n=60, seed=0)
+    gappy = df.copy()
+    gappy.iloc[30, gappy.columns.get_loc("pressure")] = np.nan
+
+    clean = build_features(df)
+    out = build_features(gappy)
+
+    # Rows before the gap are untouched, i.e. the gap cannot influence the past.
+    pd.testing.assert_frame_equal(clean.iloc[:30], out.iloc[:30])
+    # With a full window and no gap the tendency is exactly p(t) - p(t - w).
+    w = 7
+    expected = df["pressure"] - df["pressure"].shift(w)
+    assert np.allclose(clean[f"pressure_tendency_{w}"].iloc[w:], expected.iloc[w:])
+    # Across the gap the value is a partial sum, not p(t) - p(t - w) (documented in features.py).
+    assert not np.isclose(out[f"pressure_tendency_{w}"].iloc[31], expected.iloc[31])

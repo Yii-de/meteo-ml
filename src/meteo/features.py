@@ -101,6 +101,7 @@ def build_features(
     cross_city: Mapping[str, pd.DataFrame] | None = None,
     rain_threshold_mm: float = 1.0,
     timeframe: str | None = None,
+    city: str | None = None,
 ) -> pd.DataFrame:
     """Build causal meteorological and cyclical time features aligned with `df`.
 
@@ -116,6 +117,9 @@ def build_features(
         Wet/dry threshold (mm) for the wet-fraction and dry/wet-spell features.
     timeframe : {'1d', '1h'}, optional
         Rolling-window set to use. Inferred from the index spacing when omitted.
+    city : str, optional
+        Key of the local (target) city, e.g. `"hanoi"`. A `cross_city` entry with the same key is
+        skipped, so passing every configured city (including the local one) is safe.
 
     Returns
     -------
@@ -190,6 +194,10 @@ def build_features(
     # --- pressure: multi-window tendency (falling pressure precedes rain) ---
     # Rolling sum of bar-to-bar changes equals `pressure - pressure.shift(w)` once the window is
     # full, but keeps a partial (shorter-window) tendency during warm-up instead of NaN.
+    # Caveat: a NaN gap *inside* the series also drops that bar's diff (and the next one) from the
+    # sum, so the value is the tendency over the observed part of the window only -- it no longer
+    # equals p(t) - p(t - w) there. Still causal (backward window only); it is not turned into NaN
+    # on purpose so one missing reading does not blank w consecutive rows.
     d_pressure = df["pressure"].diff()
     f["pressure_tendency_1"] = d_pressure
     for w in windows:
@@ -234,7 +242,7 @@ def build_features(
     f["hour_cos"] = np.cos(2 * np.pi * hour / 24.0)
 
     if cross_city:
-        f = add_cross_city_features(f, df, cross_city, timeframe=tf)
+        f = add_cross_city_features(f, df, cross_city, timeframe=tf, city=city)
 
     return f.replace([np.inf, -np.inf], np.nan)
 
@@ -245,6 +253,7 @@ def add_cross_city_features(
     cross_city: Mapping[str, pd.DataFrame],
     *,
     timeframe: str | None = None,
+    city: str | None = None,
 ) -> pd.DataFrame:
     """Append neighbour-city ("upstream") features, using neighbour observations at `<= t` only.
 
@@ -262,21 +271,25 @@ def add_cross_city_features(
         Neighbour weather frames; the local city itself is skipped if present.
     timeframe : {'1d', '1h'}, optional
         Rolling-window set; inferred from `df.index` when omitted.
+    city : str, optional
+        Key of the local city. Neighbours are skipped **by name** (`name == city`), so a separately
+        loaded frame of the same city never creates constant `x_<city>_*_diff == 0` columns.
+        When omitted, only the very same object (`neighbour is df`) is recognised as local.
     """
     tf = infer_timeframe(df.index) if timeframe is None else timeframe
     windows = feature_windows(tf)
     short, mid = windows[0], windows[len(windows) // 2]
     out = features.copy()
 
-    for city, neighbour in cross_city.items():
-        if neighbour is None or neighbour.empty or neighbour is df:
+    for name, neighbour in cross_city.items():
+        if name == city or neighbour is None or neighbour.empty or neighbour is df:
             continue
         nb = neighbour.sort_index()
         nb = nb[~nb.index.duplicated(keep="last")]
         # ffill reindex == "last neighbour bar at or before t" -> strictly causal.
         nb = nb.reindex(df.index, method="ffill")
 
-        p = f"x_{city}"
+        p = f"x_{name}"
         out[f"{p}_temp_lag0"] = nb["temp"]
         out[f"{p}_temp_diff"] = nb["temp"] - df["temp"]
         out[f"{p}_humidity_lag0"] = nb["humidity"]
