@@ -214,3 +214,9 @@ def test_holdout_boundary_is_exclusive_and_timezone_safe():
 def test_unsupported_task_is_rejected():
     with pytest.raises(ValueError, match="Unsupported task"):
         error_by_month(_rain_predictions(n=30), "snow")
+
+
+def test_predictions_without_a_datetime_index_are_rejected():
+    preds = _rain_predictions(n=30).reset_index(drop=True)
+    with pytest.raises(ValueError, match="DatetimeIndex"):
+        error_by_month(preds, "rain")
