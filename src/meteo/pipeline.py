@@ -57,20 +57,34 @@ def slice_period(df: pd.DataFrame | pd.Series, start=None, end=None):
     return df[mask]
 
 
+BASELINES = ("climatology", "persistence")
+
+
 def compute_metrics(
     predictions: pd.DataFrame,
     task: str,
     prob_threshold: float = 0.5,
-    baseline_preds: pd.Series | None = None,
+    clim_preds: pd.Series | None = None,
+    pers_preds: pd.Series | None = None,
 ) -> dict[str, float]:
-    """Metrics for walk-forward predictions, with skill against `baseline_preds` on the shared index."""
+    """Metrics for walk-forward predictions, with skill against Climatology and Persistence.
+
+    Every series is aligned on the index shared by the predictions and the baselines given, so a
+    skill score always compares the same timestamps.
+    """
     p = predictions
-    if baseline_preds is not None:
-        common = p.index.intersection(baseline_preds.index)
-        p, baseline_preds = p.loc[common], baseline_preds.loc[common]
+    common = p.index
+    for base in (clim_preds, pers_preds):
+        if base is not None:
+            common = common.intersection(base.index)
+    p = p.loc[common]
+    clim = None if clim_preds is None else clim_preds.loc[common]
+    pers = None if pers_preds is None else pers_preds.loc[common]
     if task == "rain":
-        return classification_metrics(p["y_true"], p["proba"], threshold=prob_threshold, baseline_proba=baseline_preds)
-    return regression_metrics(p["y_true"], p["y_pred"], baseline_pred=baseline_preds)
+        return classification_metrics(
+            p["y_true"], p["proba"], threshold=prob_threshold, baseline_proba=clim, pers_proba=pers
+        )
+    return regression_metrics(p["y_true"], p["y_pred"], baseline_pred=clim, pers_pred=pers)
 
 
 @dataclass
@@ -88,7 +102,8 @@ def run_experiment(
     model: str,
     cfg: dict,
     horizon: int | None = None,
-    baseline_preds: pd.Series | None = None,
+    clim_preds: pd.Series | None = None,
+    pers_preds: pd.Series | None = None,
 ) -> Experiment:
     horizon = cfg["horizons"][timeframe] if horizon is None else horizon
     rain_thr = float(cfg.get("rain_threshold_mm", 1.0))
@@ -108,14 +123,17 @@ def run_experiment(
         prob_threshold=prob_thr,
         rain_threshold_mm=rain_thr,
     )
-    metrics = compute_metrics(wf.predictions, task, prob_threshold=prob_thr, baseline_preds=baseline_preds)
+    metrics = compute_metrics(
+        wf.predictions, task, prob_threshold=prob_thr, clim_preds=clim_preds, pers_preds=pers_preds
+    )
     return Experiment(model=model, task=task, wf=wf, metrics={"model": model, **metrics})
 
 
-def _baseline_series(exps: dict[str, Experiment], task: str) -> pd.Series | None:
-    if "climatology" not in exps:
+def _baseline_series(exps: dict[str, Experiment], name: str, task: str) -> pd.Series | None:
+    """Forecast series of baseline `name` (probability for rain), or None if it was not run."""
+    if name not in exps:
         return None
-    return exps["climatology"].wf.predictions["proba" if task == "rain" else "y_pred"]
+    return exps[name].wf.predictions["proba" if task == "rain" else "y_pred"]
 
 
 def period_summary(
@@ -125,17 +143,25 @@ def period_summary(
     start=None,
     end=None,
 ) -> pd.DataFrame:
-    """Re-score every experiment on predictions with start <= time < end (skill vs climatology)."""
+    """Re-score every experiment on predictions with start <= time < end.
+
+    Skill is reported against Climatology (`skill_vs_clim`) and Persistence (`skill_vs_pers`) when
+    those baselines were run; a baseline gets no skill score against itself.
+    """
     prob_thr = float(cfg.get("prob_threshold", 0.5))
-    base = _baseline_series(exps, task)
-    base = None if base is None else slice_period(base, start, end)
+    bases = {}
+    for b in BASELINES:
+        series = _baseline_series(exps, b, task)
+        bases[b] = None if series is None else slice_period(series, start, end)
     rows = []
     for name, exp in exps.items():
         preds = slice_period(exp.wf.predictions, start, end)
         if preds.empty:
             continue
-        b = None if name == "climatology" else base
-        rows.append({"model": name, "n": len(preds), **compute_metrics(preds, task, prob_thr, b)})
+        clim = None if name == "climatology" else bases["climatology"]
+        pers = None if name == "persistence" else bases["persistence"]
+        metrics = compute_metrics(preds, task, prob_thr, clim_preds=clim, pers_preds=pers)
+        rows.append({"model": name, "n": len(preds), **metrics})
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows).set_index("model")
@@ -162,18 +188,18 @@ def run_all(
         weather = slice_period(weather, end=holdout_start(cfg))
     chosen_models = models if models is not None else MODEL_NAMES[task]
 
-    # Run climatology first so all other models get Skill Score relative to climatology.
+    # Run the baselines first so every other model gets skill scores against both of them.
     exps: dict[str, Experiment] = {}
-    clim_series: pd.Series | None = None
-    if "climatology" in chosen_models:
-        clim_exp = run_experiment(weather, timeframe, task, "climatology", cfg, horizon=horizon)
-        exps["climatology"] = clim_exp
-        clim_series = clim_exp.wf.predictions["proba"] if task == "rain" else clim_exp.wf.predictions["y_pred"]
+    for b in BASELINES:
+        if b in chosen_models:
+            exps[b] = run_experiment(weather, timeframe, task, b, cfg, horizon=horizon)
+    clim = _baseline_series(exps, "climatology", task)
+    pers = _baseline_series(exps, "persistence", task)
 
     for m in chosen_models:
-        if m == "climatology":
+        if m in BASELINES:
             continue
-        exps[m] = run_experiment(weather, timeframe, task, m, cfg, horizon=horizon, baseline_preds=clim_series)
+        exps[m] = run_experiment(weather, timeframe, task, m, cfg, horizon=horizon, clim_preds=clim, pers_preds=pers)
 
     exps = {m: exps[m] for m in chosen_models}
     return period_summary(exps, task, cfg, end=holdout_start(cfg)), exps
