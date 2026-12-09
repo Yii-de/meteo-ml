@@ -36,7 +36,7 @@ horizons:
   1d: 1                      # +1 day ahead by default
   1h: 24                     # +24 hours ahead by default
 rain_threshold_mm: 1.0       # binary rain label: precipitation > 1.0 mm
-prob_threshold: 0.5          # default rain probability threshold
+prob_threshold: 0.5          # rain probability threshold in (0, 1), or "auto": tuned per fold on the train tail (CSI)
 cost_loss_ratios: [0.1, 0.2, 0.3, 0.5]  # decision evaluation C/L ratios
 
 walk_forward:

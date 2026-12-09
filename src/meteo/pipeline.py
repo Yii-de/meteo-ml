@@ -60,17 +60,27 @@ def slice_period(df: pd.DataFrame | pd.Series, start=None, end=None):
 BASELINES = ("climatology", "persistence")
 
 
+def prob_threshold(cfg: dict) -> float | str:
+    """`prob_threshold` from the config: a float in (0, 1), or `"auto"` (tuned per fold on the train tail)."""
+    value = cfg.get("prob_threshold", 0.5)
+    if isinstance(value, str):
+        if value != "auto":
+            raise ValueError(f"prob_threshold must be a float in (0, 1) or 'auto', got {value!r}.")
+        return value
+    return float(value)
+
+
 def compute_metrics(
     predictions: pd.DataFrame,
     task: str,
-    prob_threshold: float = 0.5,
     clim_preds: pd.Series | None = None,
     pers_preds: pd.Series | None = None,
 ) -> dict[str, float]:
     """Metrics for walk-forward predictions, with skill against Climatology and Persistence.
 
     Every series is aligned on the index shared by the predictions and the baselines given, so a
-    skill score always compares the same timestamps.
+    skill score always compares the same timestamps. For rain, CSI and accuracy use the `y_pred`
+    column, i.e. the threshold each fold actually applied (fixed or tuned with `prob_threshold: auto`).
     """
     p = predictions
     common = p.index
@@ -81,9 +91,7 @@ def compute_metrics(
     clim = None if clim_preds is None else clim_preds.loc[common]
     pers = None if pers_preds is None else pers_preds.loc[common]
     if task == "rain":
-        return classification_metrics(
-            p["y_true"], p["proba"], threshold=prob_threshold, baseline_proba=clim, pers_proba=pers
-        )
+        return classification_metrics(p["y_true"], p["proba"], y_pred=p["y_pred"], baseline_proba=clim, pers_proba=pers)
     return regression_metrics(p["y_true"], p["y_pred"], baseline_pred=clim, pers_pred=pers)
 
 
@@ -107,7 +115,6 @@ def run_experiment(
 ) -> Experiment:
     horizon = cfg["horizons"][timeframe] if horizon is None else horizon
     rain_thr = float(cfg.get("rain_threshold_mm", 1.0))
-    prob_thr = float(cfg.get("prob_threshold", 0.5))
     wf_cfg = cfg["walk_forward"]
 
     features = build_features(weather, rain_threshold_mm=rain_thr, timeframe=timeframe)
@@ -120,12 +127,10 @@ def run_experiment(
         train_min=wf_cfg["train_min"][timeframe],
         test_size=wf_cfg["test_size"][timeframe],
         gap=max(wf_cfg["gap"], horizon),
-        prob_threshold=prob_thr,
+        prob_threshold=prob_threshold(cfg),
         rain_threshold_mm=rain_thr,
     )
-    metrics = compute_metrics(
-        wf.predictions, task, prob_threshold=prob_thr, clim_preds=clim_preds, pers_preds=pers_preds
-    )
+    metrics = compute_metrics(wf.predictions, task, clim_preds=clim_preds, pers_preds=pers_preds)
     return Experiment(model=model, task=task, wf=wf, metrics={"model": model, **metrics})
 
 
@@ -148,7 +153,6 @@ def period_summary(
     Skill is reported against Climatology (`skill_vs_clim`) and Persistence (`skill_vs_pers`) when
     those baselines were run; a baseline gets no skill score against itself.
     """
-    prob_thr = float(cfg.get("prob_threshold", 0.5))
     bases = {}
     for b in BASELINES:
         series = _baseline_series(exps, b, task)
@@ -160,7 +164,7 @@ def period_summary(
             continue
         clim = None if name == "climatology" else bases["climatology"]
         pers = None if name == "persistence" else bases["persistence"]
-        metrics = compute_metrics(preds, task, prob_thr, clim_preds=clim, pers_preds=pers)
+        metrics = compute_metrics(preds, task, clim_preds=clim, pers_preds=pers)
         rows.append({"model": name, "n": len(preds), **metrics})
     if not rows:
         return pd.DataFrame()
@@ -236,7 +240,7 @@ def run_metadata(
         "holdout_start": str(cfg["holdout_start"]),
         "since": str(cfg["since"]),
         "rain_threshold_mm": float(cfg.get("rain_threshold_mm", 1.0)),
-        "prob_threshold": float(cfg.get("prob_threshold", 0.5)),
+        "prob_threshold": prob_threshold(cfg),
         "walk_forward": {
             "train_min": wf_cfg["train_min"][timeframe],
             "test_size": wf_cfg["test_size"][timeframe],
@@ -248,6 +252,7 @@ def run_metadata(
                 "n_predictions": len(exp.wf.predictions),
                 "first_prediction": exp.wf.predictions.index.min().isoformat(),
                 "last_prediction": exp.wf.predictions.index.max().isoformat(),
+                **({"fold_thresholds": exp.wf.folds["threshold"].tolist()} if "threshold" in exp.wf.folds else {}),
             }
             for name, exp in exps.items()
         },
