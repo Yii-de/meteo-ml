@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 import meteo.pipeline as pipeline
+from meteo.metrics import critical_success_index
 from meteo.pipeline import (
     holdout_start,
     load_config,
@@ -227,3 +228,45 @@ def test_run_experiment_skill_needs_baselines_on_shared_index():
     exp = run_experiment(df, "1d", "temp", "linear", cfg, horizon=1, clim_preds=clim, pers_preds=pers.iloc[5:])
     assert {"skill_vs_clim", "skill_vs_pers"}.issubset(exp.metrics)
     assert exp.metrics["skill_vs_clim"] == exp.metrics["skill_score"]
+
+
+def test_auto_threshold_scores_csi_with_each_folds_threshold(monkeypatch, tmp_path):
+    cfg = _small_cfg()
+    cfg["prob_threshold"] = "auto"
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: synthetic_weather(n=200))
+
+    summary, exps = run_all("hanoi", "1d", "rain", cfg, horizon=1, models=("climatology", "linear"))
+
+    preds = exps["linear"].wf.predictions
+    assert preds["threshold"].between(0.0, 1.0, inclusive="neither").all()
+    assert (preds["y_pred"] == (preds["proba"] >= preds["threshold"]).astype(int)).all()
+    assert summary.loc["linear", "csi"] == critical_success_index(preds["y_true"], preds["y_pred"])
+
+    run_and_save("hanoi", "1d", "rain", cfg, horizon=1, models=("linear",), results_dir=tmp_path)
+    meta = json.loads((tmp_path / "hanoi_1d_rain_meta.json").read_text())
+    assert meta["prob_threshold"] == "auto"
+    assert len(meta["models"]["linear"]["fold_thresholds"]) == meta["models"]["linear"]["n_folds"]
+
+
+def test_auto_threshold_ignores_holdout_data(monkeypatch):
+    cfg = _small_cfg()
+    cfg["prob_threshold"] = "auto"
+    df = synthetic_weather(n=200)
+    tampered = df.copy()
+    tampered.loc[tampered.index >= holdout_start(cfg), "precip"] += 30.0
+
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: df)
+    clean, clean_exps = run_all("hanoi", "1d", "rain", cfg, horizon=1, models=("linear",))
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: tampered)
+    dirty, dirty_exps = run_all("hanoi", "1d", "rain", cfg, horizon=1, models=("linear",))
+
+    pd.testing.assert_frame_equal(clean, dirty)
+    pd.testing.assert_frame_equal(clean_exps["linear"].wf.folds, dirty_exps["linear"].wf.folds)
+
+
+def test_prob_threshold_config_accepts_float_or_auto_only():
+    assert pipeline.prob_threshold({}) == 0.5
+    assert pipeline.prob_threshold({"prob_threshold": 0.3}) == 0.3
+    assert pipeline.prob_threshold({"prob_threshold": "auto"}) == "auto"
+    with pytest.raises(ValueError, match="prob_threshold"):
+        pipeline.prob_threshold({"prob_threshold": "best"})
