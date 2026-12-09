@@ -195,3 +195,35 @@ def test_pipeline_cli_all_runs_batch(monkeypatch):
 def test_pipeline_cli_rejects_horizon_with_all(monkeypatch):
     with pytest.raises(SystemExit):
         _run_pipeline_cli(monkeypatch, ["--all", "--horizon", "3"])
+
+
+@pytest.mark.parametrize("task", ["temp", "rain"])
+def test_summary_reports_skill_against_climatology_and_persistence(monkeypatch, task):
+    cfg = _small_cfg()
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: synthetic_weather(n=200))
+
+    summary, exps = run_all("hanoi", "1d", task, cfg, horizon=1, models=("climatology", "persistence", "linear"))
+
+    assert {"skill_vs_clim", "skill_vs_pers"}.issubset(summary.columns)
+    assert pd.isna(summary.loc["climatology", "skill_vs_clim"])  # no skill of a baseline vs itself
+    assert pd.isna(summary.loc["persistence", "skill_vs_pers"])
+    assert pd.notna(summary.loc["climatology", "skill_vs_pers"])
+    assert pd.notna(summary.loc["persistence", "skill_vs_clim"])
+
+    col = "proba" if task == "rain" else "y_pred"
+    lin = exps["linear"].wf.predictions
+    pers = exps["persistence"].wf.predictions[col]
+    lin_err = ((lin[col] - lin["y_true"]) ** 2).mean()
+    pers_err = ((pers - lin["y_true"]) ** 2).mean()
+    assert summary.loc["linear", "skill_vs_pers"] == pytest.approx(1 - lin_err / pers_err)
+
+
+def test_run_experiment_skill_needs_baselines_on_shared_index():
+    cfg = _small_cfg()
+    df = synthetic_weather(n=160)
+    clim = run_experiment(df, "1d", "temp", "climatology", cfg, horizon=1).wf.predictions["y_pred"]
+    pers = run_experiment(df, "1d", "temp", "persistence", cfg, horizon=1).wf.predictions["y_pred"]
+
+    exp = run_experiment(df, "1d", "temp", "linear", cfg, horizon=1, clim_preds=clim, pers_preds=pers.iloc[5:])
+    assert {"skill_vs_clim", "skill_vs_pers"}.issubset(exp.metrics)
+    assert exp.metrics["skill_vs_clim"] == exp.metrics["skill_score"]
