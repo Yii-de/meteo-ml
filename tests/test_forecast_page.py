@@ -14,7 +14,14 @@ import meteo.ui as ui
 from meteo.locations import Location
 from tests.helpers import synthetic_weather
 
-PAGE = str(Path(__file__).resolve().parents[1] / "pages" / "forecast.py")
+ROOT = Path(__file__).resolve().parents[1]
+APP = str(ROOT / "app.py")  # the forecast page is the default page; run it through the router for st.page_link
+
+
+SKILL = pd.DataFrame(
+    {"error": [1.1, 0.16], "skill_vs_clim": [0.8, 0.3], "skill_vs_pers": [0.4, 0.25], "n": [3000, 3000]},
+    index=["temp", "rain"],
+)
 
 
 def _fake_result(rain_probs=(0.8, 0.4, 0.1)):
@@ -42,8 +49,9 @@ def page(monkeypatch):
         return _fake_result()
 
     monkeypatch.setattr(fc, "live_forecast", fake_live_forecast)
+    monkeypatch.setattr(fc, "local_skill", lambda city, cfg: SKILL)
     st.cache_data.clear()
-    at = AppTest.from_file(PAGE, default_timeout=30)
+    at = AppTest.from_file(APP, default_timeout=30)
     at.calls = calls
     return at
 
@@ -62,7 +70,7 @@ def test_forecast_page_shows_today_and_the_next_days(page):
     assert text.count('class="wx-day"') == 3
     assert "🌧️" in text and "🌦️" in text and "⛅" in text
     assert len(at.get("plotly_chart")) == 1
-    assert [m.label for m in at.metric] == ["Nhiệt độ TB", "Độ ẩm", "Lượng mưa", "Gió", "Áp suất"]
+    assert [m.label for m in at.metric][-5:] == ["Nhiệt độ TB", "Độ ẩm", "Lượng mưa", "Gió", "Áp suất"]
     assert any("Không dùng cho mục đích an toàn" in c.value for c in at.caption)
 
 
@@ -81,13 +89,13 @@ def test_forecast_page_explains_network_errors(monkeypatch):
 
     monkeypatch.setattr(fc, "live_forecast", broken)
     st.cache_data.clear()
-    at = AppTest.from_file(PAGE, default_timeout=30).run()
+    at = AppTest.from_file(APP, default_timeout=30).run()
     assert not at.exception
     assert "Không tải được dữ liệu" in at.error[0].value
 
 
 def test_app_opens_on_the_forecast_page_with_model_check_in_the_menu(page):
-    at = AppTest.from_file(str(Path(PAGE).parents[1] / "app.py"), default_timeout=30).run()
+    at = page.run()
     assert not at.exception
     assert at.title[0].value == "Dự báo thời tiết"
     at.switch_page("pages/model_check.py").run()
@@ -127,3 +135,29 @@ def test_search_without_results_or_with_network_error(page, monkeypatch):
     assert not at.exception
     assert "Không tìm được địa điểm" in at.sidebar.error[0].value
     assert page.calls[-1] == "hanoi", "the forecast keeps showing the current place"
+
+
+@pytest.mark.parametrize(
+    ("worst_skill", "level"),
+    [(0.3, "success"), (0.02, "info"), (-0.1, "warning")],
+)
+def test_reliability_panel_tells_users_whether_to_trust_the_model(page, monkeypatch, worst_skill, level):
+    skill = SKILL.copy()
+    skill.loc["rain", "skill_vs_pers"] = worst_skill
+    monkeypatch.setattr(fc, "local_skill", lambda city, cfg: skill)
+    at = page.run()
+    assert not at.exception
+    assert len(getattr(at, level)) == 1
+    assert {"Sai số nhiệt độ", "Mưa: tốt hơn trung bình nhiều năm"} <= {m.label for m in at.metric}
+    assert at.metric[0].value == "±1.1°C"
+
+
+def test_forecast_is_still_shown_when_the_reliability_check_fails(page, monkeypatch):
+    def broken(city, cfg):
+        raise ValueError("Not enough rows for walk-forward")
+
+    monkeypatch.setattr(fc, "local_skill", broken)
+    at = page.run()
+    assert not at.exception
+    assert any("Chưa kiểm chứng được" in i.value for i in at.info)
+    assert "Hôm nay" in _html(at)
