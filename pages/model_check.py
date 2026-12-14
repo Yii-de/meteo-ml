@@ -8,6 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from meteo.dashboard import default_model, fold_metrics
 from meteo.models import MODEL_NAMES
 from meteo.pipeline import BASELINES, load_config, run_all
 from meteo.ui import location_picker
@@ -91,15 +92,6 @@ def comparison_table(summary: pd.DataFrame):
     return styler
 
 
-def default_model(summary, task: str) -> str:
-    """Best non-baseline model by the first KPI (MAE for temp, Brier for rain); falls back to the first row."""
-    col = KPIS[task][0][0]
-    candidates = summary.drop(index=[b for b in BASELINES if b in summary.index])
-    if candidates.empty or col not in candidates:
-        return summary.index[0]
-    return candidates[col].idxmin()
-
-
 def kpi_help(key: str) -> str | None:
     return GLOSSARY.get(TABLE_COLUMNS[key][0]) if key in TABLE_COLUMNS else None
 
@@ -120,32 +112,6 @@ def kpi_cards(summary, model: str, task: str) -> None:
         col.metric(
             label, fmt.format(value), delta, delta_color="inverse" if lower_better else "normal", help=kpi_help(key)
         )
-
-
-def fold_metrics(exps: dict, task: str) -> pd.DataFrame:
-    """Per-fold error (MAE for temp, Brier for rain) and MSE/Brier skill vs Climatology for every model.
-
-    All models share the same walk-forward splits, so fold `k` covers the same test window for each of them.
-    """
-    clim = exps["climatology"].wf.predictions if "climatology" in exps else None
-    rows = []
-    for name, exp in exps.items():
-        p = exp.wf.predictions
-        fc = p["proba"] if task == "rain" else p["y_pred"]
-        sq = (fc - p["y_true"]) ** 2
-        if clim is not None and name != "climatology":
-            clim_fc = (clim["proba"] if task == "rain" else clim["y_pred"]).reindex(p.index)
-            clim_sq = (clim_fc - p["y_true"]) ** 2
-        else:
-            clim_sq = pd.Series(np.nan, index=p.index)
-        for fold, idx in p.groupby("fold").groups.items():
-            err = sq.loc[idx].mean() if task == "rain" else (fc.loc[idx] - p.loc[idx, "y_true"]).abs().mean()
-            base = clim_sq.loc[idx].mean()
-            skill = 1.0 - sq.loc[idx].mean() / base if base > 0 else np.nan
-            rows.append(
-                {"model": name, "fold": int(fold), "test_start": idx.min(), "error": err, "skill_vs_clim": skill}
-            )
-    return pd.DataFrame(rows)
 
 
 def actual_vs_predicted(preds: pd.DataFrame, task: str, model: str) -> go.Figure:
