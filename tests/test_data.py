@@ -6,8 +6,11 @@ import meteo.data as data_mod
 from meteo.contracts import WEATHER_COLUMNS
 from meteo.data import (
     _DAILY_VARS,
+    FORECAST_URL,
+    MAX_PAST_DAYS,
     count_missing_bars,
     drop_incomplete_periods,
+    fetch_recent_weather,
     fetch_weather,
     load_weather,
     log_missing,
@@ -439,3 +442,32 @@ def test_data_cli_all_and_city_selection(monkeypatch, capsys):
 def test_data_cli_rejects_invalid_arguments(monkeypatch, argv):
     with pytest.raises(SystemExit):
         _run_data_cli(monkeypatch, argv)
+
+
+def test_fetch_recent_weather_uses_forecast_api_and_keeps_only_closed_bars(monkeypatch):
+    seen = {}
+
+    def fake_get(url, params, timeout):
+        seen.update(url=url, **params)
+        return _FakeResponse(payload=_daily_payload("2026-12-07", "2026-12-15"))
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    now = pd.Timestamp("2026-12-14T08:00:00Z")
+    df = fetch_recent_weather(21.0, 105.8, timeframe="1d", past_days=7, now=now)
+
+    assert seen["url"] == FORECAST_URL
+    assert seen["past_days"] == 7 and "models" not in seen
+    assert list(df.columns) == list(WEATHER_COLUMNS)
+    assert df.index[0] == pd.Timestamp("2026-12-07T00:00:00Z")
+    assert df.index[-1] == pd.Timestamp("2026-12-13T00:00:00Z"), "today's open bar and the forecast must be dropped"
+
+
+@pytest.mark.parametrize("past_days", [0, MAX_PAST_DAYS + 1])
+def test_fetch_recent_weather_rejects_out_of_range_past_days(past_days):
+    with pytest.raises(ValueError, match="past_days"):
+        fetch_recent_weather(0.0, 0.0, past_days=past_days)
+
+
+def test_fetch_recent_weather_rejects_unknown_timeframe():
+    with pytest.raises(ValueError, match="timeframe"):
+        fetch_recent_weather(0.0, 0.0, timeframe="1w")
