@@ -114,12 +114,14 @@ horizon = int(st.sidebar.number_input("Horizon (bars)", min_value=1, max_value=1
 st.title(f"Weather Forecast · {cfg['cities'][city]['name']} ({tf}, {task})")
 st.caption(f"Design period only (< {cfg['holdout_start']}): the holdout is never shown here.")
 
-# Remember which selection was run, so later widget changes (e.g. picking a model) keep the results on screen.
+# Remember every selection already run: later widget changes (picking a model, or going back to an earlier
+# city/task) show its cached results at once, and only a new selection waits for the button.
 selection = (city, tf, task, horizon, tuple(MODEL_NAMES[task]))
+ran = st.session_state.setdefault("ran", set())
 if st.sidebar.button("Load & Run Walk-Forward", type="primary"):
-    st.session_state["selection"] = selection
+    ran.add(selection)
 
-if st.session_state.get("selection") != selection:
+if selection not in ran:
     st.info("Pick a city, timeframe and task, then press **Load & Run Walk-Forward**.")
     st.stop()
 

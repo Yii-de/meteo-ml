@@ -141,3 +141,15 @@ def test_baseline_has_no_feature_importance(offline_app):
     at.run()
     assert not at.exception
     assert any("no feature importance" in info.value for info in at.info)
+
+
+def test_going_back_to_a_selection_already_run_shows_it_without_the_button(offline_app):
+    at = _run_walk_forward(offline_app, "temp")
+    _widget(at.selectbox, "Task").set_value("rain")
+    at.run()
+    assert at.info and not at.dataframe, "a new selection must wait for the button"
+
+    _widget(at.selectbox, "Task").set_value("temp")
+    at.run()
+    assert not at.exception
+    assert at.dataframe, "results of a selection already run should come back from the cache"
