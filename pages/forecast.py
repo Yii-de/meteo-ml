@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from meteo.forecast import FORECAST_MODEL, live_forecast
+from meteo.forecast import FORECAST_MODEL, live_forecast, local_skill
 from meteo.pipeline import load_config
 from meteo.ui import location_picker
 
@@ -114,6 +114,21 @@ def history_chart(weather: pd.DataFrame, fc: pd.DataFrame, days: int = 14) -> go
     return fig
 
 
+def trust_verdict(skill: pd.DataFrame) -> tuple[str, str]:
+    """Plain-language verdict: is the model better than both simple forecasts at this place?"""
+    worst = float(skill[["skill_vs_clim", "skill_vs_pers"]].min().min())
+    if worst > 0.05:
+        return "success", "Mô hình dự báo tốt hơn cả hai cách đơn giản (trung bình nhiều năm và “mai giống hôm nay”)."
+    if worst > 0:
+        return "info", "Mô hình chỉ tốt hơn một chút so với cách dự báo đơn giản: dùng để tham khảo."
+    return "warning", "Ở địa điểm này mô hình **không** tốt hơn cách dự báo đơn giản: đừng dựa vào nó."
+
+
+@st.cache_data(ttl=7 * 24 * 3600, show_spinner=False)
+def cached_local_skill(city: str, cfg: dict):
+    return local_skill(city, cfg)
+
+
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
 def cached_live_forecast(city: str, cfg: dict):
     return live_forecast(city, cfg)
@@ -154,6 +169,39 @@ for col, (day, row) in zip(st.columns(len(fc)), fc.iterrows(), strict=True):
 
 st.subheader("14 ngày qua và dự báo")
 st.plotly_chart(history_chart(weather, fc), width="stretch")
+
+st.subheader("Độ tin cậy ở địa điểm này")
+try:
+    with st.spinner("Đang kiểm chứng mô hình trên dữ liệu quá khứ của địa điểm này..."):
+        skill = cached_local_skill(city, cfg)
+except Exception as exc:  # too little history or a network error: the forecast itself is still shown
+    st.info(f"Chưa kiểm chứng được mô hình ở đây ({type(exc).__name__}).")
+else:
+    level, verdict = trust_verdict(skill)
+    getattr(st, level)(verdict)
+    t, r = skill.loc["temp"], skill.loc["rain"]
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Sai số nhiệt độ", f"±{t['error']:.1f}°C", help="Trung bình mỗi ngày dự báo lệch bao nhiêu (MAE).")
+    k2.metric(
+        "Nhiệt độ: tốt hơn “mai giống hôm nay”",
+        f"{t['skill_vs_pers']:+.0%}",
+        help="Skill score so với Persistence: > 0 là tốt hơn.",
+    )
+    k3.metric(
+        "Mưa: tốt hơn trung bình nhiều năm",
+        f"{r['skill_vs_clim']:+.0%}",
+        help="Brier Skill Score so với Climatology: > 0 là tốt hơn.",
+    )
+    k4.metric(
+        "Mưa: tốt hơn “mai giống hôm nay”",
+        f"{r['skill_vs_pers']:+.0%}",
+        help="Brier Skill Score so với Persistence: > 0 là tốt hơn.",
+    )
+    st.caption(
+        f"Kiểm chứng walk-forward cho dự báo ngày mai trên {int(t['n']):,} ngày trước {cfg['holdout_start']} "
+        "(mô hình luôn chỉ học từ quá khứ của ngày được dự báo)."
+    )
+    st.page_link("pages/model_check.py", label="Xem chi tiết ở trang Kiểm chứng mô hình", icon="📊")
 
 last_day = weather.index[-1]
 obs = weather.iloc[-1]
