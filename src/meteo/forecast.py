@@ -1,0 +1,96 @@
+"""Live forecast for end users: train on every published bar and forecast the next days (owned by Member 5).
+
+Holdout rule: the models here are trained on the whole history, holdout period included, **only to issue a
+real forecast**. Nothing in this module computes a metric or selects a model, threshold or feature; the
+model (`FORECAST_MODEL`) and every setting come frozen from the design phase and `config.yaml`.
+
+ERA5 lags about five days, so the days it has not published yet are filled from the Open-Meteo forecast
+API (`fetch_recent_weather`). Those bars are only model inputs, never training labels.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from meteo.data import MAX_PAST_DAYS, fetch_recent_weather, load_weather, quality_control
+from meteo.features import build_features
+from meteo.labels import make_dataset
+from meteo.models import make_model
+
+FORECAST_MODEL = "lightgbm"  # best ML model on the design period for both tasks (see results/all_summary.csv)
+FORECAST_HORIZONS = (1, 2, 3)  # days ahead shown on the forecast page
+
+
+def append_recent(history: pd.DataFrame, recent: pd.DataFrame) -> pd.DataFrame:
+    """Append `recent` bars that come after the end of `history`; where both have a bar, `history` wins."""
+    if history.empty:
+        return recent
+    newer = recent[recent.index > history.index[-1]]
+    return pd.concat([history, newer]).sort_index()
+
+
+def live_weather(city: str, cfg: dict, timeframe: str = "1d", update: bool = True) -> tuple[pd.DataFrame, pd.Timestamp]:
+    """Quality-controlled weather up to the last closed bar, plus the last bar that came from ERA5.
+
+    With `update=True` the ERA5 cache is extended first, then the remaining days come from the forecast API.
+    """
+    history = load_weather(city, cfg, timeframe=timeframe, clean=False, update=update)
+    era5_end = history.index[-1]
+    days_missing = (pd.Timestamp.now(tz="UTC").normalize() - era5_end.normalize()).days + 1
+    city_cfg = cfg["cities"][city]
+    recent = fetch_recent_weather(
+        city_cfg["lat"], city_cfg["lon"], timeframe=timeframe, past_days=min(max(days_missing, 1), MAX_PAST_DAYS)
+    )
+    max_ffill = cfg.get("qc", {}).get("max_ffill", {}).get(timeframe)
+    weather, _ = quality_control(append_recent(history, recent), timeframe, max_ffill=max_ffill)
+    return weather, era5_end
+
+
+def forecast(
+    weather: pd.DataFrame,
+    cfg: dict,
+    timeframe: str = "1d",
+    horizons: tuple[int, ...] = FORECAST_HORIZONS,
+    model: str = FORECAST_MODEL,
+    train_end: pd.Timestamp | None = None,
+) -> pd.DataFrame:
+    """Forecast temperature and rain probability `h` bars after the last bar with complete features.
+
+    Models are fitted on every labelled bar up to `train_end` (default: all of `weather`), one per task and
+    horizon. Returns one row per horizon, indexed by the target time, with `horizon`, `temp`, `rain_prob`;
+    `attrs["issued_from"]` is the bar the forecast starts from.
+    """
+    rain_thr = float(cfg.get("rain_threshold_mm", 1.0))
+    features = build_features(weather, rain_threshold_mm=rain_thr, timeframe=timeframe)
+    complete = features.dropna()
+    if complete.empty:
+        raise ValueError("No bar has complete features: the weather history is too short.")
+    latest = complete.iloc[[-1]]
+    issued_from = latest.index[0]
+    step = pd.Timedelta(days=1) if timeframe == "1d" else pd.Timedelta(hours=1)
+
+    train_weather = weather if train_end is None else weather[weather.index <= train_end]
+    train_features = features.loc[train_weather.index]
+    rows = []
+    for h in horizons:
+        row = {"horizon": h}
+        for task in ("temp", "rain"):
+            X, y, _ = make_dataset(train_features, train_weather, task=task, horizon=h, rain_threshold_mm=rain_thr)
+            fitted = make_model(model, task=task, rain_threshold_mm=rain_thr).fit(X, y)
+            if task == "temp":
+                row["temp"] = float(fitted.predict(latest)[0])
+            else:
+                row["rain_prob"] = float(fitted.predict_proba(latest)[0, 1])
+        rows.append(row)
+    out = pd.DataFrame(rows, index=pd.DatetimeIndex([issued_from + h * step for h in horizons], name="time"))
+    out.attrs["issued_from"] = issued_from
+    return out
+
+
+def live_forecast(city: str, cfg: dict, update: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, pd.Timestamp]:
+    """Daily weather up to yesterday, the forecast for the next days, and the last ERA5 bar.
+
+    Training labels stop at the last ERA5 bar, so forecast-API bars only ever serve as model inputs.
+    """
+    weather, era5_end = live_weather(city, cfg, timeframe="1d", update=update)
+    return weather, forecast(weather, cfg, timeframe="1d", train_end=era5_end), era5_end
