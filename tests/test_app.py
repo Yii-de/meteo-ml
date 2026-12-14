@@ -163,3 +163,10 @@ def test_comparison_table_is_readable_without_duplicate_skill_columns(offline_ap
     assert not {"skill_score", "brier_skill_score", "rain_rate"} & set(table.columns)
     assert ("MAE" in table.columns) == (task == "temp")
     assert ("Brier" in table.columns) == (task == "rain")
+
+
+def test_app_uses_readable_labels_and_describes_the_run(offline_app):
+    at = _run_walk_forward(offline_app, "rain")
+    assert at.title[0].value == "Hanoi · Rain probability, +1 day ahead"
+    assert _widget(at.number_input, "Horizon (days ahead)").value == 1
+    assert any("walk-forward folds" in c.value and "rain threshold 0.50" in c.value for c in at.caption)
