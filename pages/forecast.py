@@ -12,7 +12,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from meteo.forecast import FORECAST_MODEL, fetch_nwp_forecast, live_forecast, local_skill
+from meteo.forecast import FORECAST_MODEL, TRUST_TEXT, fetch_nwp_forecast, live_forecast, local_skill, trust_level
 from meteo.nwp import aqi_level, fetch_air_quality, fetch_nwp_details, uv_level, weather_text, wind_direction
 from meteo.pipeline import load_config
 from meteo.ui import location_picker
@@ -239,14 +239,7 @@ def week_rows(daily: pd.DataFrame, today: pd.Timestamp) -> str:
     return "".join(rows)
 
 
-def trust_verdict(skill: pd.DataFrame) -> tuple[str, str]:
-    """Plain-language verdict for tomorrow's forecast: is the model better than both simple forecasts here?"""
-    worst = float(skill.xs(1, level="horizon")[["skill_vs_clim", "skill_vs_pers"]].min().min())
-    if worst > 0.05:
-        return "success", "Mô hình dự báo tốt hơn cả hai cách đơn giản (trung bình nhiều năm và “mai giống hôm nay”)."
-    if worst > 0:
-        return "info", "Mô hình chỉ tốt hơn một chút so với cách dự báo đơn giản: dùng để tham khảo."
-    return "warning", "Ở địa điểm này mô hình **không** tốt hơn cách dự báo đơn giản: đừng dựa vào nó."
+TRUST_STYLE = {"good": "success", "fair": "info", "poor": "warning"}
 
 
 @st.cache_data(ttl=7 * 24 * 3600, show_spinner=False)
@@ -375,8 +368,8 @@ st.subheader("Độ tin cậy ở địa điểm này")
 if skill is None:
     st.info(f"Chưa kiểm chứng được mô hình ở đây ({skill_error}).")
 else:
-    level, verdict = trust_verdict(skill)
-    getattr(st, level)(verdict)
+    trust = trust_level(skill)
+    getattr(st, TRUST_STYLE[trust])(TRUST_TEXT[trust])
     t, r = skill.loc[("temp", 1)], skill.loc[("rain", 1)]
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Sai số nhiệt độ", f"±{t['error']:.1f}°C", help="Trung bình mỗi ngày dự báo lệch bao nhiêu (MAE).")
