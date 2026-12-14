@@ -31,6 +31,10 @@ KPIS = {
 TF_LABELS = {"1d": ("Daily", "day"), "1h": ("Hourly", "hour")}
 TASK_LABELS = {"temp": "Temperature", "rain": "Rain probability"}
 
+# Fixed colors so a model looks the same in every chart; baselines are grey and dashed.
+MODEL_COLORS = {"persistence": "#9aa0a6", "climatology": "#5f6368", "linear": "#1f77b4", "lightgbm": "#ff7f0e"}
+BASELINE_DASH = {"persistence": "dash", "climatology": "dot", "linear": "solid", "lightgbm": "solid"}
+
 # Summary columns shown in the comparison table: column -> (header, format, best is "min", "max" or "abs").
 # `skill_score` / `brier_skill_score` are left out because they equal `skill_vs_clim`.
 TABLE_COLUMNS = {
@@ -120,7 +124,14 @@ def fold_metrics(exps: dict, task: str) -> pd.DataFrame:
 def actual_vs_predicted(preds: pd.DataFrame, task: str, model: str) -> go.Figure:
     fig = go.Figure()
     if task == "rain":
-        fig.add_trace(go.Scatter(x=preds.index, y=preds["proba"], name=f"P(rain) ({model})", line={"width": 1}))
+        fig.add_trace(
+            go.Scatter(
+                x=preds.index,
+                y=preds["proba"],
+                name=f"P(rain) ({model})",
+                line={"width": 1, "color": MODEL_COLORS.get(model)},
+            )
+        )
         rainy = preds[preds["y_true"] == 1]
         fig.add_trace(go.Scatter(x=rainy.index, y=np.ones(len(rainy)), mode="markers", name="Observed rain"))
         if "threshold" in preds:
@@ -128,9 +139,35 @@ def actual_vs_predicted(preds: pd.DataFrame, task: str, model: str) -> go.Figure
         fig.update_yaxes(title="Probability", range=[-0.02, 1.05])
     else:
         fig.add_trace(go.Scatter(x=preds.index, y=preds["y_true"], name="Actual", line={"width": 1}))
-        fig.add_trace(go.Scatter(x=preds.index, y=preds["y_pred"], name=f"Predicted ({model})", line={"width": 1}))
+        fig.add_trace(
+            go.Scatter(
+                x=preds.index,
+                y=preds["y_pred"],
+                name=f"Predicted ({model})",
+                line={"width": 1, "color": MODEL_COLORS.get(model)},
+            )
+        )
         fig.update_yaxes(title="Temperature (°C)")
-    fig.update_layout(height=420, margin={"t": 30}, legend={"orientation": "h"})
+    # Open on the last ~year of daily bars (~2 months of hourly bars); the range slider reaches the rest.
+    span = pd.Timedelta(days=365) if len(preds) < 5000 else pd.Timedelta(days=60)
+    end = preds.index.max()
+    fig.update_xaxes(range=[max(preds.index.min(), end - span), end], rangeslider={"visible": True, "thickness": 0.08})
+    fig.update_layout(height=460, margin={"t": 30}, legend={"orientation": "h"})
+    return fig
+
+
+def per_model_line(df: pd.DataFrame, y: str, y_title: str) -> go.Figure:
+    fig = px.line(
+        df,
+        x="test_start",
+        y=y,
+        color="model",
+        line_dash="model",
+        markers=True,
+        color_discrete_map=MODEL_COLORS,
+        line_dash_map=BASELINE_DASH,
+    )
+    fig.update_layout(height=360, margin={"t": 30}, xaxis_title="Fold test start", yaxis_title=y_title)
     return fig
 
 
@@ -199,15 +236,12 @@ with tab_series:
 with tab_folds:
     folds = fold_metrics(exps, task)
     err_label = "Brier" if task == "rain" else "MAE (°C)"
-    fig = px.line(folds, x="test_start", y="error", color="model", markers=True, labels={"error": err_label})
-    fig.update_layout(height=360, margin={"t": 30}, xaxis_title="Fold test start")
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(per_model_line(folds, "error", err_label), width="stretch")
     skill = folds.dropna(subset=["skill_vs_clim"])
     if not skill.empty:
         skill_label = "Brier Skill Score vs Climatology" if task == "rain" else "Skill Score vs Climatology"
-        fig = px.line(skill, x="test_start", y="skill_vs_clim", color="model", markers=True)
-        fig.add_hline(y=0, line_dash="dot", line_color="grey")
-        fig.update_layout(height=360, margin={"t": 30}, xaxis_title="Fold test start", yaxis_title=skill_label)
+        fig = per_model_line(skill, "skill_vs_clim", skill_label)
+        fig.add_hline(y=0, line_dash="dot", line_color="grey", annotation_text="Climatology")
         st.plotly_chart(fig, width="stretch")
 
 with tab_imp:
@@ -217,6 +251,7 @@ with tab_imp:
     else:
         top = importance.head(15).iloc[::-1]
         fig = px.bar(x=top.values, y=top.index, orientation="h", labels={"x": "Mean normalized importance", "y": ""})
+        fig.update_traces(marker_color=MODEL_COLORS.get(chosen))
         fig.update_layout(height=480, margin={"t": 30})
         st.caption("Gain for LightGBM, |coefficient| on standardized features for linear; averaged over folds.")
         st.plotly_chart(fig, width="stretch")

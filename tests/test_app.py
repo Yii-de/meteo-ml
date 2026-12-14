@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -170,3 +171,15 @@ def test_app_uses_readable_labels_and_describes_the_run(offline_app):
     assert at.title[0].value == "Hanoi · Rain probability, +1 day ahead"
     assert _widget(at.number_input, "Horizon (days ahead)").value == 1
     assert any("walk-forward folds" in c.value and "rain threshold 0.50" in c.value for c in at.caption)
+
+
+def test_charts_use_one_color_per_model_and_open_on_the_latest_year(offline_app):
+    at = _run_walk_forward(offline_app, "temp")
+    series, error, skill, _ = _figures(at)
+    colors = {t["name"]: t["line"]["color"] for t in error["data"]}
+    assert len(set(colors.values())) == 4
+    assert all(t["line"]["color"] == colors[t["name"]] for t in skill["data"])
+
+    xaxis = series["layout"]["xaxis"]
+    assert xaxis["rangeslider"]["visible"] is True
+    assert pd.Timestamp(xaxis["range"][1]) - pd.Timestamp(xaxis["range"][0]) <= pd.Timedelta(days=365)
