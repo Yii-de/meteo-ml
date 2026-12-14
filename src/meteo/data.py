@@ -27,6 +27,8 @@ import requests
 from meteo.contracts import WEATHER_COLUMNS
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"  # recent days ERA5 has not published yet
+MAX_PAST_DAYS = 92  # Open-Meteo forecast API limit for `past_days`
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 logger = logging.getLogger(__name__)
@@ -271,11 +273,12 @@ def _get_json_with_retry(
     max_retries: int = 4,
     backoff: float = 2.0,
     sleep: Callable[[float], None] | None = None,
+    url: str = ARCHIVE_URL,
 ) -> dict:
-    """GET the archive endpoint, retrying network errors, 429 and 5xx with exponential backoff."""
+    """GET an Open-Meteo endpoint, retrying network errors, 429 and 5xx with exponential backoff."""
     for attempt in range(max_retries + 1):
         try:
-            resp = requests.get(ARCHIVE_URL, params=params, timeout=timeout)
+            resp = requests.get(url, params=params, timeout=timeout)
         except (requests.ConnectionError, requests.Timeout) as exc:
             if attempt == max_retries:
                 raise
@@ -339,6 +342,43 @@ def fetch_weather(
     df = df.drop_duplicates(subset="time", keep="last").set_index("time")
     df = trim_trailing_missing(validate_weather_frame(df))
     return drop_incomplete_periods(df, timeframe)
+
+
+def fetch_recent_weather(
+    lat: float,
+    lon: float,
+    timeframe: str = "1d",
+    past_days: int = 14,
+    timeout: int = 30,
+    max_retries: int = 4,
+    backoff: float = 2.0,
+    now: pd.Timestamp | None = None,
+) -> pd.DataFrame:
+    """Last `past_days` closed bars from the Open-Meteo Forecast API, normalized to WEATHER_COLUMNS.
+
+    Used only to fill the days ERA5 has not published yet (~5 days) so a live forecast starts from today.
+    This is the forecast model's own analysis, not ERA5, so values can differ slightly from the archive;
+    never use it for training or evaluation. Today's open bar and all future bars are dropped.
+    """
+    if timeframe not in ("1d", "1h"):
+        raise ValueError(f"Unsupported timeframe: {timeframe}. Expected '1d' or '1h'.")
+    if not 1 <= past_days <= MAX_PAST_DAYS:
+        raise ValueError(f"past_days must be in [1, {MAX_PAST_DAYS}], got {past_days}.")
+    var_map = _DAILY_VARS if timeframe == "1d" else _HOURLY_VARS
+    section = "daily" if timeframe == "1d" else "hourly"
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "past_days": past_days,
+        "forecast_days": 1,
+        section: ",".join(var_map.keys()),
+        "timezone": "UTC",
+    }
+    payload = _get_json_with_retry(params, timeout=timeout, max_retries=max_retries, backoff=backoff, url=FORECAST_URL)
+    df = pd.DataFrame(payload[section]).rename(columns=var_map)
+    df["time"] = pd.to_datetime(df["time"], utc=True)
+    df = validate_weather_frame(df.drop_duplicates(subset="time", keep="last").set_index("time"))
+    return trim_trailing_missing(drop_incomplete_periods(df, timeframe, now=now))
 
 
 def merge_update(cached: pd.DataFrame, fresh: pd.DataFrame) -> pd.DataFrame:
