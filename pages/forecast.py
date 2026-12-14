@@ -1,4 +1,8 @@
-"""User-facing weather forecast page (owned by Member 5): today and the next days, like a weather website."""
+"""User-facing weather forecast page (owned by Member 5), laid out like a weather website.
+
+Current conditions, the hour-by-hour forecast and the 7-day outlook come from Open-Meteo's NWP (`meteo.nwp`).
+The section "Dự báo của mô hình ML" shows this project's own model (`meteo.forecast`) with its local skill.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from meteo.forecast import FORECAST_MODEL, fetch_nwp_forecast, live_forecast, local_skill
+from meteo.nwp import aqi_level, fetch_air_quality, fetch_nwp_details, uv_level, weather_text, wind_direction
 from meteo.pipeline import load_config
 from meteo.ui import location_picker
 
@@ -31,6 +36,21 @@ CSS = """
 .wx-day .acc {opacity:.6; font-size:.75rem; margin-bottom:.3rem;}
 .wx-day .nwp {opacity:.65; font-size:.8rem; margin-top:.5rem; border-top:1px solid rgba(128,128,128,.25);
   padding-top:.4rem;}
+.wx-hero .feels {opacity:.8; margin-top:.3rem;}
+.wx-hours {display:flex; gap:.5rem; overflow-x:auto; padding:.2rem 0 .8rem;}
+.wx-hour {flex:0 0 4.6rem; text-align:center; padding:.6rem .2rem; border-radius:12px;
+  background:rgba(128,128,128,.10);}
+.wx-hour.now {outline:2px solid #1a73e8;}
+.wx-hour .t {opacity:.7; font-size:.8rem;} .wx-hour .icon {font-size:1.6rem; margin:.2rem 0;}
+.wx-hour .temp {font-weight:700;} .wx-hour .rain {color:#1a73e8; font-size:.75rem; min-height:1em;}
+.wx-week {display:grid; grid-template-columns:6.5rem 2.2rem 1fr 3.2rem 2.6rem 9rem 2.6rem; align-items:center;
+  gap:.6rem; padding:.45rem .2rem; border-bottom:1px solid rgba(128,128,128,.18);}
+.wx-week .icon {font-size:1.5rem;} .wx-week .desc {opacity:.75; font-size:.9rem;}
+.wx-week .rain {color:#1a73e8; font-size:.85rem;} .wx-week .lo {opacity:.7; text-align:right;}
+.wx-range {position:relative; height:6px; border-radius:3px; background:rgba(128,128,128,.2);}
+.wx-range > div {position:absolute; height:100%; border-radius:3px;
+  background:linear-gradient(90deg, #1a73e8, #e8710a);}
+.wx-badge {display:inline-block; padding:.05rem .5rem; border-radius:8px; color:#111; font-size:.8rem;}
 .wx-bar {height:6px; border-radius:3px; background:rgba(128,128,128,.2); margin-top:.4rem;}
 .wx-bar > div {height:100%; border-radius:3px; background:#1a73e8;}
 </style>
@@ -138,6 +158,87 @@ def history_chart(weather: pd.DataFrame, fc: pd.DataFrame, nwp: pd.DataFrame | N
     return fig
 
 
+def current_hero(place: str, now: pd.Series, today: pd.Series) -> str:
+    """Big 'now' card: icon, temperature, description, feels-like and today's high/low."""
+    icon, text = weather_text(now["weather_code"], bool(now.get("is_day", 1)))
+    return (
+        f'<div class="wx-hero"><div class="icon">{icon}</div><div>'
+        f'<div class="sub">{html.escape(place)} · Bây giờ, {now["time"]:%H:%M} (giờ địa phương)</div>'
+        f'<div class="temp">{now["temperature_2m"]:.0f}°C</div>'
+        f'<div class="desc">{text} · Cao {today["temperature_2m_max"]:.0f}° / '
+        f"Thấp {today['temperature_2m_min']:.0f}°</div>"
+        f'<div class="feels">Cảm giác như {now["apparent_temperature"]:.0f}°C</div></div></div>'
+    )
+
+
+def hour_strip(hourly: pd.DataFrame, now: pd.Timestamp, hours: int = 24) -> str:
+    """Scrollable row of the next `hours` hours: time, icon, temperature and chance of rain."""
+    start = now.floor("h")
+    cells = []
+    for t, row in hourly[hourly.index >= start].head(hours).iterrows():
+        icon, text = weather_text(row["weather_code"], bool(row.get("is_day", 1)))
+        rain = f"💧 {row['precipitation_probability']:.0f}%" if row["precipitation_probability"] >= 10 else ""
+        label, now_class = ("Bây giờ", " now") if t == start else (f"{t:%H:%M}", "")
+        cells.append(
+            f'<div class="wx-hour{now_class}" title="{html.escape(text)}"><div class="t">{label}</div>'
+            f'<div class="icon">{icon}</div><div class="temp">{row["temperature_2m"]:.0f}°</div>'
+            f'<div class="rain">{rain}</div></div>'
+        )
+    return f'<div class="wx-hours">{"".join(cells)}</div>'
+
+
+def hourly_chart(hourly: pd.DataFrame, now: pd.Timestamp, hours: int = 48) -> go.Figure:
+    """Temperature, feels-like and chance of rain for the next `hours` hours."""
+    h = hourly[hourly.index >= now.floor("h")].head(hours)
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            x=h.index,
+            y=h["precipitation_probability"],
+            name="Khả năng mưa (%)",
+            marker_color=RAIN_COLOR,
+            opacity=0.35,
+            yaxis="y2",
+        )
+    )
+    fig.add_trace(go.Scatter(x=h.index, y=h["temperature_2m"], name="Nhiệt độ (°C)", line={"color": TEMP_COLOR}))
+    fig.add_trace(
+        go.Scatter(
+            x=h.index, y=h["apparent_temperature"], name="Cảm giác như (°C)", line={"color": TEMP_COLOR, "dash": "dot"}
+        )
+    )
+    fig.update_layout(
+        height=300,
+        margin={"t": 10, "b": 10},
+        legend={"orientation": "h", "y": -0.2},
+        yaxis={"title": "°C"},
+        yaxis2={"title": "%", "overlaying": "y", "side": "right", "range": [0, 100], "showgrid": False},
+        hovermode="x unified",
+    )
+    return fig
+
+
+def week_rows(daily: pd.DataFrame, today: pd.Timestamp) -> str:
+    """7-day list: day, icon, description, chance of rain, low-high range bar on a shared scale."""
+    lo, hi = daily["temperature_2m_min"].min(), daily["temperature_2m_max"].max()
+    span = max(hi - lo, 1e-6)
+    rows = []
+    for day, row in daily.iterrows():
+        icon, text = weather_text(row["weather_code"])
+        left = (row["temperature_2m_min"] - lo) / span * 100
+        width = (row["temperature_2m_max"] - row["temperature_2m_min"]) / span * 100
+        rain = row["precipitation_probability_max"]
+        rows.append(
+            f'<div class="wx-week"><div><b>{day_name(day, today)}</b><br><span class="desc">{day:%d/%m}</span></div>'
+            f'<div class="icon">{icon}</div><div class="desc">{html.escape(text)}</div>'
+            f'<div class="rain">{"💧 " + format(rain, ".0f") + "%" if pd.notna(rain) and rain >= 10 else ""}</div>'
+            f'<div class="lo">{row["temperature_2m_min"]:.0f}°</div>'
+            f'<div class="wx-range"><div style="left:{left:.0f}%; width:{max(width, 3):.0f}%"></div></div>'
+            f"<div><b>{row['temperature_2m_max']:.0f}°</b></div></div>"
+        )
+    return "".join(rows)
+
+
 def trust_verdict(skill: pd.DataFrame) -> tuple[str, str]:
     """Plain-language verdict for tomorrow's forecast: is the model better than both simple forecasts here?"""
     worst = float(skill.xs(1, level="horizon")[["skill_vs_clim", "skill_vs_pers"]].min().min())
@@ -162,6 +263,16 @@ def cached_nwp(lat: float, lon: float) -> pd.DataFrame | None:
         return None
 
 
+@st.cache_data(ttl=15 * 60, show_spinner=False)
+def cached_nwp_details(lat: float, lon: float):
+    return fetch_nwp_details(lat, lon)
+
+
+@st.cache_data(ttl=30 * 60, show_spinner=False)
+def cached_air_quality(lat: float, lon: float):
+    return fetch_air_quality(lat, lon)
+
+
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
 def cached_live_forecast(city: str, cfg: dict):
     return live_forecast(city, cfg)
@@ -170,32 +281,80 @@ def cached_live_forecast(city: str, cfg: dict):
 cfg = load_config()
 st.markdown(CSS, unsafe_allow_html=True)
 st.title("Dự báo thời tiết")
-
 location, cfg, city = location_picker(cfg)
+place = location.label
 
+# ---- Now, hour by hour and the week: Open-Meteo NWP ------------------------------------------------------------
+try:
+    details = cached_nwp_details(location.lat, location.lon)
+except Exception as exc:  # the ML section below still works without it
+    details = None
+    st.warning(f"Không tải được dự báo chi tiết của Open-Meteo ({type(exc).__name__}).")
+
+if details is not None:
+    now = details.current
+    local_today = now["time"].normalize()
+    today_row = details.daily.iloc[0]
+    st.markdown(current_hero(place, now, today_row), unsafe_allow_html=True)
+
+    c = st.columns(6)
+    c[0].metric("Độ ẩm", f"{now['relative_humidity_2m']:.0f}%")
+    c[1].metric(
+        "Gió",
+        f"{now['wind_speed_10m']:.0f} km/h",
+        help=f"Hướng {wind_direction(now['wind_direction_10m'])}, giật tới {now['wind_gusts_10m']:.0f} km/h",
+    )
+    c[2].metric("Chỉ số UV", f"{now['uv_index']:.0f} · {uv_level(now['uv_index'])}")
+    c[3].metric("Áp suất", f"{now['surface_pressure']:.0f} hPa")
+    c[4].metric("Mặt trời mọc", f"{today_row['sunrise']:%H:%M}")
+    c[5].metric("Mặt trời lặn", f"{today_row['sunset']:%H:%M}")
+    try:
+        air = cached_air_quality(location.lat, location.lon)
+        level, color = aqi_level(air["us_aqi"])
+        st.markdown(
+            f'Chất lượng không khí: <span class="wx-badge" style="background:{color}">AQI {air["us_aqi"]:.0f} · '
+            f"{level}</span> &nbsp; PM2.5 {air['pm2_5']:.0f} µg/m³ · PM10 {air['pm10']:.0f} µg/m³",
+            unsafe_allow_html=True,
+        )
+    except Exception:  # air quality is optional
+        pass
+
+    st.subheader("Theo giờ")
+    st.markdown(hour_strip(details.hourly, now["time"]), unsafe_allow_html=True)
+    st.plotly_chart(hourly_chart(details.hourly, now["time"]), width="stretch")
+
+    st.subheader("7 ngày tới")
+    st.markdown(week_rows(details.daily, local_today), unsafe_allow_html=True)
+    st.caption(f"Hiện tại, theo giờ và 7 ngày: dự báo số (NWP) của Open-Meteo, giờ địa phương ({details.timezone}).")
+
+# ---- This project's ML model ------------------------------------------------------------------------------------
+st.header("Dự báo của mô hình ML (thử nghiệm)")
+st.caption(
+    f"Mô hình {FORECAST_MODEL} của dự án, chỉ học từ lịch sử thời tiết của chính địa điểm này: nhiệt độ trung bình "
+    f"ngày và khả năng mưa > {cfg.get('rain_threshold_mm', 1.0):g} mm/ngày, theo ngày UTC."
+)
 try:
     with st.spinner("Đang tải dữ liệu mới nhất và huấn luyện mô hình..."):
         weather, fc, era5_end = cached_live_forecast(city, cfg)
 except Exception as exc:  # network or API errors: explain instead of a stack trace
-    st.error(f"Không tải được dữ liệu dự báo lúc này ({type(exc).__name__}). Vui lòng thử lại sau.")
+    st.error(f"Không tải được dữ liệu cho mô hình lúc này ({type(exc).__name__}). Vui lòng thử lại sau.")
     st.stop()
 
 today = pd.Timestamp.now(tz="UTC").normalize()
 nwp = cached_nwp(location.lat, location.lon)
-upcoming = fc[fc.index >= today]
-first = upcoming.iloc[0] if not upcoming.empty else fc.iloc[-1]
-first_day = upcoming.index[0] if not upcoming.empty else fc.index[-1]
-icon, desc = sky(first["rain_prob"])
-name = location.label
-
-st.markdown(
-    f'<div class="wx-hero"><div class="icon">{icon}</div><div>'
-    f'<div class="sub">{html.escape(name)} · {day_name(first_day, today)}, {first_day:%d/%m/%Y}</div>'
-    f'<div class="temp">{first["temp"]:.0f}°C</div>'
-    f'<div class="desc">{desc} · {feels(first["temp"])} · 💧 Khả năng mưa {first["rain_prob"]:.0%}</div>'
-    f"</div></div>",
-    unsafe_allow_html=True,
-)
+if details is None:  # no NWP: the ML forecast for today becomes the headline
+    upcoming = fc[fc.index >= today]
+    first = upcoming.iloc[0] if not upcoming.empty else fc.iloc[-1]
+    first_day = upcoming.index[0] if not upcoming.empty else fc.index[-1]
+    icon, desc = sky(first["rain_prob"])
+    st.markdown(
+        f'<div class="wx-hero"><div class="icon">{icon}</div><div>'
+        f'<div class="sub">{html.escape(place)} · {day_name(first_day, today)}, {first_day:%d/%m/%Y}</div>'
+        f'<div class="temp">{first["temp"]:.0f}°C</div>'
+        f'<div class="desc">{desc} · {feels(first["temp"])} · 💧 Khả năng mưa {first["rain_prob"]:.0%}</div>'
+        f"</div></div>",
+        unsafe_allow_html=True,
+    )
 
 skill, skill_error = None, None
 try:
@@ -204,16 +363,14 @@ try:
 except Exception as exc:  # too little history or a network error: the forecast itself is still shown
     skill_error = type(exc).__name__
 
-st.subheader("Các ngày tới")
 for col, (day, row) in zip(st.columns(len(fc)), fc.iterrows(), strict=True):
     nwp_row = nwp.loc[day] if nwp is not None and day in nwp.index else None
     key = ("temp", int(row["horizon"]))
     mae = float(skill.loc[key, "error"]) if skill is not None and key in skill.index else None
     col.markdown(day_card(day, today, row["temp"], row["rain_prob"], nwp_row, mae), unsafe_allow_html=True)
 
-st.subheader("14 ngày qua và dự báo")
+st.subheader("14 ngày qua và dự báo của mô hình")
 st.plotly_chart(history_chart(weather, fc, nwp), width="stretch")
-
 st.subheader("Độ tin cậy ở địa điểm này")
 if skill is None:
     st.info(f"Chưa kiểm chứng được mô hình ở đây ({skill_error}).")
@@ -256,13 +413,20 @@ else:
 
 last_day = weather.index[-1]
 obs = weather.iloc[-1]
-st.subheader(f"Quan trắc gần nhất ({day_name(last_day, today).lower()}, {last_day:%d/%m})")
-c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("Nhiệt độ TB", f"{obs['temp']:.1f}°C")
-c2.metric("Độ ẩm", f"{obs['humidity']:.0f}%")
-c3.metric("Lượng mưa", f"{obs['precip']:.1f} mm")
-c4.metric("Gió", f"{obs['wind_speed']:.0f} km/h")
-c5.metric("Áp suất", f"{obs['pressure']:.0f} hPa")
+with st.expander(f"Dữ liệu đầu vào của mô hình (ngày gần nhất: {last_day:%d/%m})"):
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("Nhiệt độ TB", f"{obs['temp']:.1f}°C")
+    c2.metric("Độ ẩm", f"{obs['humidity']:.0f}%")
+    c3.metric("Lượng mưa", f"{obs['precip']:.1f} mm")
+    c4.metric("Gió", f"{obs['wind_speed']:.0f} km/h")
+    c5.metric("Áp suất", f"{obs['pressure']:.0f} hPa")
+    bias = weather.attrs.get("input_bias")
+    if bias is not None and bias.abs().max() > 0:
+        st.markdown(
+            "Các ngày sau ERA5 lấy từ Forecast API và đã được **hiệu chỉnh độ lệch** so với ERA5 "
+            f"(đo trên 30 ngày chung): nhiệt độ {-bias['temp']:+.1f}°C, độ ẩm {-bias['humidity']:+.0f}%, "
+            f"gió {-bias['wind_speed']:+.1f} km/h."
+        )
 
 st.caption(
     f"Dự báo thử nghiệm của mô hình {FORECAST_MODEL} (nhiệt độ trung bình ngày; mưa = lượng mưa > "
