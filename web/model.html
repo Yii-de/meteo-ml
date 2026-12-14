@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm chứng mô hình · Meteo ML</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" defer></script>
+  <script type="module" src="/static/js/model.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">🌤️ Meteo ML</a>
+      <nav class="nav"><a href="/">Dự báo</a><a href="/model">Kiểm chứng mô hình</a></nav>
+      <div class="search">
+        <input id="search" type="search" placeholder="Tìm địa điểm: Huế, Sa Pa, Tokyo…" autocomplete="off" aria-label="Tìm địa điểm">
+        <ul id="results" class="results" role="listbox" hidden></ul>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="places" class="places"></div>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h2 id="title">Kiểm chứng mô hình</h2>
+          <div class="muted small" id="subtitle">Walk-forward trên giai đoạn design: mô hình luôn chỉ học từ quá khứ.</div></div>
+      </div>
+      <div class="controls">
+        <div class="control"><label>Dữ liệu</label>
+          <div class="seg" id="tf"><button data-v="1d">Theo ngày</button><button data-v="1h">Theo giờ</button></div></div>
+        <div class="control"><label>Dự báo</label>
+          <div class="seg" id="task"><button data-v="temp">Nhiệt độ</button><button data-v="rain">Mưa</button></div></div>
+        <div class="control"><label for="horizon" id="horizon-label">Dự báo trước (ngày)</label>
+          <input id="horizon" type="number" min="1" max="168"></div>
+        <div class="control"><label for="model">Mô hình xem chi tiết</label><select id="model"></select></div>
+      </div>
+    </section>
+
+    <div id="content">
+      <div class="notice"><span class="spinner"></span>Đang chạy walk-forward… (lần đầu mất vài giây đến một phút)</div>
+    </div>
+  </main>
+
+  <footer>
+    Mọi số liệu trên trang này chỉ dùng giai đoạn design (trước ngày holdout); giai đoạn holdout không bao giờ được dùng để chọn mô hình.
+  </footer>
+</body>
+</html>

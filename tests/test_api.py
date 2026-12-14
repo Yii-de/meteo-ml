@@ -155,3 +155,13 @@ def test_cache_reuses_results_until_they_expire(monkeypatch):
     clock[0] += 11
     assert api.cached(("k",), 10, lambda: calls.append(1) or "c") == "c"
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize(("path", "script"), [("/", "/static/js/forecast.js"), ("/model", "/static/js/model.js")])
+def test_pages_and_their_assets_are_served(client, path, script):
+    page = client.get(path)
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+    assert script in page.text and "/static/css/app.css" in page.text
+    assert client.get(script).status_code == 200
+    assert client.get("/static/js/common.js").status_code == 200
+    assert client.get("/static/css/app.css").status_code == 200
