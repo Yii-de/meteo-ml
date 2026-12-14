@@ -1,4 +1,4 @@
-"""Offline smoke tests for the Streamlit dashboard (app.py) using Streamlit's AppTest."""
+"""Offline smoke tests for the model verification page (pages/model_check.py) using Streamlit's AppTest."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from streamlit.testing.v1 import AppTest
 import meteo.pipeline as pipeline
 from tests.helpers import synthetic_weather
 
-APP = str(Path(__file__).resolve().parents[1] / "app.py")
+APP = str(Path(__file__).resolve().parents[1] / "pages" / "model_check.py")
 
 
 @pytest.fixture
