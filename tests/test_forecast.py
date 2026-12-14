@@ -151,3 +151,16 @@ def test_fetch_nwp_forecast_parses_open_meteo_daily_forecast(monkeypatch):
     assert nwp.index[0] == pd.Timestamp("2026-12-14", tz="UTC")
     assert nwp["precip"].iloc[1] == 2.6
     assert nwp["precip_prob"].iloc[0] == pytest.approx(0.72) and pd.isna(nwp["precip_prob"].iloc[1])
+
+
+def test_a_fitted_forecaster_can_forecast_from_several_issue_dates():
+    weather = synthetic_weather(n=300)
+    cfg = load_config()
+    model = fc.fit_forecaster(weather, cfg, horizons=(1, 2), train_end=weather.index[200])
+    early = fc.predict(model, weather.iloc[:250])
+    late = fc.predict(model, weather)
+    assert early.attrs["issued_from"] == weather.index[249]
+    assert late.attrs["issued_from"] == weather.index[-1]
+    pd.testing.assert_frame_equal(
+        fc.forecast(weather, cfg, horizons=(1, 2), train_end=weather.index[200]), late, check_exact=False
+    )

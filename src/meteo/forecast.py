@@ -10,6 +10,8 @@ API (`fetch_recent_weather`). Those bars are only model inputs, never training l
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pandas as pd
 
 from meteo.data import (
@@ -54,6 +56,65 @@ def live_weather(city: str, cfg: dict, timeframe: str = "1d", update: bool = Tru
     return weather, era5_end
 
 
+@dataclass
+class Forecaster:
+    """One fitted model per (task, horizon), ready to forecast from any weather frame."""
+
+    models: dict[tuple[str, int], object]
+    horizons: tuple[int, ...]
+    timeframe: str
+    rain_threshold_mm: float
+
+
+def fit_forecaster(
+    weather: pd.DataFrame,
+    cfg: dict,
+    timeframe: str = "1d",
+    horizons: tuple[int, ...] = FORECAST_HORIZONS,
+    model: str = FORECAST_MODEL,
+    train_end: pd.Timestamp | None = None,
+) -> Forecaster:
+    """Fit `model` for temperature and rain at every horizon on the labelled bars up to `train_end`."""
+    rain_thr = float(cfg.get("rain_threshold_mm", 1.0))
+    train_weather = weather if train_end is None else weather[weather.index <= train_end]
+    features = build_features(train_weather, rain_threshold_mm=rain_thr, timeframe=timeframe)
+    models = {}
+    for h in horizons:
+        for task in ("temp", "rain"):
+            X, y, _ = make_dataset(features, train_weather, task=task, horizon=h, rain_threshold_mm=rain_thr)
+            if X.empty:
+                raise ValueError("No labelled bar with complete features: the weather history is too short.")
+            models[(task, h)] = make_model(model, task=task, rain_threshold_mm=rain_thr).fit(X, y)
+    return Forecaster(models, tuple(horizons), timeframe, rain_thr)
+
+
+def predict(forecaster: Forecaster, weather: pd.DataFrame) -> pd.DataFrame:
+    """Forecast temperature and rain probability `h` bars after the last bar of `weather` with complete features.
+
+    Returns one row per horizon, indexed by the target time, with `horizon`, `temp`, `rain_prob`;
+    `attrs["issued_from"]` is the bar the forecast starts from.
+    """
+    features = build_features(weather, rain_threshold_mm=forecaster.rain_threshold_mm, timeframe=forecaster.timeframe)
+    complete = features.dropna()
+    if complete.empty:
+        raise ValueError("No bar has complete features: the weather history is too short.")
+    latest = complete.iloc[[-1]]
+    issued_from = latest.index[0]
+    step = pd.Timedelta(days=1) if forecaster.timeframe == "1d" else pd.Timedelta(hours=1)
+    rows = [
+        {
+            "horizon": h,
+            "temp": float(forecaster.models[("temp", h)].predict(latest)[0]),
+            "rain_prob": float(forecaster.models[("rain", h)].predict_proba(latest)[0, 1]),
+        }
+        for h in forecaster.horizons
+    ]
+    index = pd.DatetimeIndex([issued_from + h * step for h in forecaster.horizons], name="time")
+    out = pd.DataFrame(rows, index=index)
+    out.attrs["issued_from"] = issued_from
+    return out
+
+
 def forecast(
     weather: pd.DataFrame,
     cfg: dict,
@@ -62,37 +123,8 @@ def forecast(
     model: str = FORECAST_MODEL,
     train_end: pd.Timestamp | None = None,
 ) -> pd.DataFrame:
-    """Forecast temperature and rain probability `h` bars after the last bar with complete features.
-
-    Models are fitted on every labelled bar up to `train_end` (default: all of `weather`), one per task and
-    horizon. Returns one row per horizon, indexed by the target time, with `horizon`, `temp`, `rain_prob`;
-    `attrs["issued_from"]` is the bar the forecast starts from.
-    """
-    rain_thr = float(cfg.get("rain_threshold_mm", 1.0))
-    features = build_features(weather, rain_threshold_mm=rain_thr, timeframe=timeframe)
-    complete = features.dropna()
-    if complete.empty:
-        raise ValueError("No bar has complete features: the weather history is too short.")
-    latest = complete.iloc[[-1]]
-    issued_from = latest.index[0]
-    step = pd.Timedelta(days=1) if timeframe == "1d" else pd.Timedelta(hours=1)
-
-    train_weather = weather if train_end is None else weather[weather.index <= train_end]
-    train_features = features.loc[train_weather.index]
-    rows = []
-    for h in horizons:
-        row = {"horizon": h}
-        for task in ("temp", "rain"):
-            X, y, _ = make_dataset(train_features, train_weather, task=task, horizon=h, rain_threshold_mm=rain_thr)
-            fitted = make_model(model, task=task, rain_threshold_mm=rain_thr).fit(X, y)
-            if task == "temp":
-                row["temp"] = float(fitted.predict(latest)[0])
-            else:
-                row["rain_prob"] = float(fitted.predict_proba(latest)[0, 1])
-        rows.append(row)
-    out = pd.DataFrame(rows, index=pd.DatetimeIndex([issued_from + h * step for h in horizons], name="time"))
-    out.attrs["issued_from"] = issued_from
-    return out
+    """Fit on the bars up to `train_end` (default: all of `weather`) and forecast from the latest bar."""
+    return predict(fit_forecaster(weather, cfg, timeframe, horizons, model, train_end), weather)
 
 
 def live_forecast(city: str, cfg: dict, update: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, pd.Timestamp]:
