@@ -26,9 +26,12 @@ streamlit run app.py                                   # web app at http://local
 
 The web app has two pages that share the selected place (any place can be searched in the sidebar):
 
-- **Dự báo thời tiết** (forecast): today and the next 3 days (daily mean temperature, chance of rain > 1 mm), the
-  last 14 days, how much the model beats Climatology and Persistence at that place, and Open-Meteo's own NWP
-  forecast for comparison. Searched places use daily data; their history is downloaded once and cached in `data/`.
+- **Dự báo thời tiết** (forecast): like a weather website, for any place. Current conditions (feels-like, wind,
+  UV, pressure, sunrise/sunset, air quality), the next 24 hours and the 7-day outlook come from Open-Meteo's NWP in
+  local time. A separate section shows this project's ML forecast for the next 3 days (daily mean temperature, chance
+  of rain > 1 mm) with its error at each horizon and how much it beats Climatology and Persistence at that place.
+  ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5
+  (experiment #23). Searched places use daily data; their history is downloaded once and cached in `data/`.
 - **Kiểm chứng mô hình** (model verification): walk-forward results of every model on the Design period, KPI cards,
   per-fold metrics and feature importance.
 
@@ -53,7 +56,7 @@ required) and caches it in `data/` (not committed).
 
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline ·
-               forecast (live forecast) · locations (place search) · ui (shared Streamlit widgets)
+               forecast (live ML forecast) · nwp (Open-Meteo NWP, air quality) · locations · ui
 app.py         Streamlit app entry point (navigation)
 pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis
