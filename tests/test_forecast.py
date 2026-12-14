@@ -87,7 +87,8 @@ def test_live_weather_fills_the_era5_gap_from_the_forecast_api(monkeypatch):
     monkeypatch.setattr(fc, "fetch_recent_weather", fake_recent)
     weather, era5_end = live_weather("hanoi", cfg)
 
-    assert seen == {"city": "hanoi", "clean": False, "update": True, "past_days": 8}  # covers the gap plus one day
+    # the gap (7 days) plus one, plus BIAS_WINDOW days of overlap with ERA5 to measure the API offset
+    assert seen == {"city": "hanoi", "clean": False, "update": True, "past_days": 8 + fc.BIAS_WINDOW}
     assert era5_end == history.index[-1]
     assert weather.index[-1] == today - pd.Timedelta(days=1)
     assert len(weather) == 400
@@ -164,3 +165,51 @@ def test_a_fitted_forecaster_can_forecast_from_several_issue_dates():
     pd.testing.assert_frame_equal(
         fc.forecast(weather, cfg, horizons=(1, 2), train_end=weather.index[200]), late, check_exact=False
     )
+
+
+def test_input_bias_is_the_mean_offset_over_the_last_shared_bars():
+    era5 = synthetic_weather(n=60)
+    api = era5.copy()
+    api["temp"] += 3.0
+    api["humidity"] -= 6.0
+    api.iloc[:20, api.columns.get_loc("pressure")] += 100.0  # outside the 30-bar window: ignored
+    bias = fc.input_bias(era5, api.iloc[10:])
+    assert bias["temp"] == pytest.approx(3.0) and bias["humidity"] == pytest.approx(-6.0)
+    assert bias["pressure"] == pytest.approx(0.0)
+    assert "precip" not in bias and "wind_dir" not in bias
+
+
+def test_input_bias_is_zero_with_too_little_overlap():
+    era5 = synthetic_weather(n=30)
+    api = era5.iloc[-fc.BIAS_MIN_OVERLAP + 1 :] + 5.0
+    assert (fc.input_bias(era5, api) == 0).all()
+
+
+def test_correct_bias_keeps_variables_in_their_physical_range():
+    df = synthetic_weather(n=5)
+    df["humidity"] = 99.0
+    bias = pd.Series(
+        {"temp": 2.0, "dew_point": -5.0, "humidity": -6.0, "pressure": 0.0, "wind_speed": 50.0, "radiation": 0.0}
+    )
+    out = fc.correct_bias(df, bias)
+    assert (out["temp"] == df["temp"] - 2.0).all()
+    assert (out["humidity"] == 100.0).all()
+    assert (out["wind_speed"] == 0.0).all()
+    assert (out["dew_point"] <= out["temp"]).all()
+    assert (out["precip"] == df["precip"]).all()
+
+
+def test_live_weather_corrects_the_forecast_api_offset(monkeypatch):
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    full = synthetic_weather(n=400)
+    full.index = pd.date_range(end=today - pd.Timedelta(days=1), periods=400, freq="D", tz="UTC", name="time")
+    history = full.iloc[:-6]
+    api = full.iloc[-40:].copy()
+    api["temp"] += 3.0  # the API runs 3 °C warm everywhere, as at Lhasa
+
+    monkeypatch.setattr(fc, "load_weather", lambda *a, **k: history)
+    monkeypatch.setattr(fc, "fetch_recent_weather", lambda *a, **k: api)
+    weather, _ = live_weather("hanoi", load_config())
+
+    assert weather.attrs["input_bias"]["temp"] == pytest.approx(3.0)
+    pd.testing.assert_series_equal(weather["temp"].iloc[-6:], full["temp"].iloc[-6:], check_freq=False)
