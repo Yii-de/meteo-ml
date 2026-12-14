@@ -106,3 +106,20 @@ def test_live_forecast_trains_only_up_to_the_last_era5_bar(monkeypatch):
     monkeypatch.setattr(fc, "forecast", fake_forecast)
     w, _, end = live_forecast("hanoi", load_config())
     assert w is weather and end == era5_end and seen["train_end"] == era5_end
+
+
+def test_local_skill_scores_both_tasks_on_the_design_period_only(monkeypatch):
+    import meteo.pipeline as pipeline
+
+    cfg = load_config()
+    cfg["holdout_start"] = "2022-09-01"
+    cfg["walk_forward"]["train_min"]["1d"] = 120
+    cfg["walk_forward"]["test_size"]["1d"] = 30
+    weather = synthetic_weather(n=400)  # 2022-01-01 .. 2023-02-04
+    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: weather)
+
+    skill = fc.local_skill("hanoi", cfg)
+    assert list(skill.index) == ["temp", "rain"]
+    assert {"error", "skill_vs_clim", "skill_vs_pers", "n"} <= set(skill.columns)
+    assert skill["n"].max() <= (pd.Timestamp("2022-09-01", tz="UTC") - weather.index[0]).days
+    assert skill.notna().all().all()
