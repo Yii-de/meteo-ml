@@ -12,7 +12,14 @@ from __future__ import annotations
 
 import pandas as pd
 
-from meteo.data import MAX_PAST_DAYS, fetch_recent_weather, load_weather, quality_control
+from meteo.data import (
+    FORECAST_URL,
+    MAX_PAST_DAYS,
+    _get_json_with_retry,
+    fetch_recent_weather,
+    load_weather,
+    quality_control,
+)
 from meteo.features import build_features
 from meteo.labels import make_dataset
 from meteo.models import make_model
@@ -115,3 +122,28 @@ def local_skill(city: str, cfg: dict, model: str = FORECAST_MODEL) -> pd.DataFra
             "n": int(row["n"]),
         }
     return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def fetch_nwp_forecast(lat: float, lon: float, days: int = 4) -> pd.DataFrame:
+    """Open-Meteo's own numerical weather prediction for the next `days` UTC days, for comparison only.
+
+    Columns: `temp` (daily mean, °C), `precip` (daily sum, mm) and `precip_prob` (0-1, chance of any
+    precipitation in the day, a looser event than our "> rain_threshold_mm" label).
+    """
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "forecast_days": days,
+        "daily": "temperature_2m_mean,precipitation_sum,precipitation_probability_max",
+        "timezone": "UTC",
+    }
+    daily = _get_json_with_retry(params, max_retries=2, url=FORECAST_URL)["daily"]
+    out = pd.DataFrame(
+        {
+            "temp": daily["temperature_2m_mean"],
+            "precip": daily["precipitation_sum"],
+            "precip_prob": [None if p is None else p / 100 for p in daily["precipitation_probability_max"]],
+        },
+        index=pd.DatetimeIndex(pd.to_datetime(daily["time"], utc=True), name="time"),
+    )
+    return out.astype(float)
