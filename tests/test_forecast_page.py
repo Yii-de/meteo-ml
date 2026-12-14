@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -22,6 +23,14 @@ SKILL = pd.DataFrame(
     {"error": [1.1, 0.16], "skill_vs_clim": [0.8, 0.3], "skill_vs_pers": [0.4, 0.25], "n": [3000, 3000]},
     index=["temp", "rain"],
 )
+
+
+def _fake_nwp():
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    days = pd.DatetimeIndex([today + pd.Timedelta(days=d) for d in range(4)], name="time")
+    return pd.DataFrame(
+        {"temp": [20.1, 18.4, 17.9, 17.0], "precip": [1.0, 2.6, 0.6, 1.5], "precip_prob": 0.5}, index=days
+    )
 
 
 def _fake_result(rain_probs=(0.8, 0.4, 0.1)):
@@ -50,6 +59,7 @@ def page(monkeypatch):
 
     monkeypatch.setattr(fc, "live_forecast", fake_live_forecast)
     monkeypatch.setattr(fc, "local_skill", lambda city, cfg: SKILL)
+    monkeypatch.setattr(fc, "fetch_nwp_forecast", lambda lat, lon: _fake_nwp())
     st.cache_data.clear()
     at = AppTest.from_file(APP, default_timeout=30)
     at.calls = calls
@@ -161,3 +171,22 @@ def test_forecast_is_still_shown_when_the_reliability_check_fails(page, monkeypa
     assert not at.exception
     assert any("Chưa kiểm chứng được" in i.value for i in at.info)
     assert "Hôm nay" in _html(at)
+
+
+def test_day_cards_and_chart_compare_with_open_meteo_nwp(page):
+    at = page.run()
+    text = _html(at)
+    assert text.count('class="nwp"') == 3
+    assert "Open-Meteo: 20°C · 1.0 mm" in text
+    traces = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    assert "Nhiệt độ Open-Meteo (NWP)" in [t["name"] for t in traces]
+
+
+def test_forecast_page_works_without_the_nwp_comparison(page, monkeypatch):
+    def broken(lat, lon):
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr(fc, "fetch_nwp_forecast", broken)
+    at = page.run()
+    assert not at.exception
+    assert 'class="nwp"' not in _html(at) and "Hôm nay" in _html(at)

@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from meteo.forecast import FORECAST_MODEL, live_forecast, local_skill
+from meteo.forecast import FORECAST_MODEL, fetch_nwp_forecast, live_forecast, local_skill
 from meteo.pipeline import load_config
 from meteo.ui import location_picker
 
@@ -28,6 +28,8 @@ CSS = """
 .wx-day .icon {font-size:2.6rem; margin:.4rem 0;}
 .wx-day .temp {font-size:1.6rem; font-weight:700;}
 .wx-day .rain {color:#1a73e8; font-weight:600;}
+.wx-day .nwp {opacity:.65; font-size:.8rem; margin-top:.5rem; border-top:1px solid rgba(128,128,128,.25);
+  padding-top:.4rem;}
 .wx-bar {height:6px; border-radius:3px; background:rgba(128,128,128,.2); margin-top:.4rem;}
 .wx-bar > div {height:100%; border-radius:3px; background:#1a73e8;}
 </style>
@@ -60,21 +62,36 @@ def day_name(day: pd.Timestamp, today: pd.Timestamp) -> str:
     return {-1: "Hôm qua", 0: "Hôm nay", 1: "Ngày mai"}.get(offset, WEEKDAYS[day.day_of_week])
 
 
-def day_card(day: pd.Timestamp, today: pd.Timestamp, temp: float, rain_prob: float) -> str:
+def day_card(
+    day: pd.Timestamp, today: pd.Timestamp, temp: float, rain_prob: float, nwp: pd.Series | None = None
+) -> str:
     icon, desc = sky(rain_prob)
+    nwp_line = ""
+    if nwp is not None and pd.notna(nwp["temp"]):
+        nwp_line = f'<div class="nwp">Open-Meteo: {nwp["temp"]:.0f}°C · {nwp["precip"]:.1f} mm</div>'
     return (
         f'<div class="wx-day"><div class="name">{day_name(day, today)}</div>'
         f'<div class="date">{day:%d/%m}</div><div class="icon" title="{html.escape(desc)}">{icon}</div>'
         f'<div class="temp">{temp:.0f}°C</div><div class="rain">💧 {rain_prob:.0%}</div>'
-        f'<div class="wx-bar"><div style="width:{rain_prob:.0%}"></div></div></div>'
+        f'<div class="wx-bar"><div style="width:{rain_prob:.0%}"></div></div>{nwp_line}</div>'
     )
 
 
-def history_chart(weather: pd.DataFrame, fc: pd.DataFrame, days: int = 14) -> go.Figure:
-    """Observed temperature and rain for the last `days`, then the forecast (dashed, with rain chance)."""
+def history_chart(weather: pd.DataFrame, fc: pd.DataFrame, nwp: pd.DataFrame | None = None, days: int = 14):
+    """Observed temperature and rain for the last `days`, then our forecast (dashed) and Open-Meteo's (dotted)."""
     past = weather.iloc[-days:]
     last = past.iloc[[-1]]
     fig = go.Figure()
+    if nwp is not None and not nwp.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=nwp.index,
+                y=nwp["temp"],
+                name="Nhiệt độ Open-Meteo (NWP)",
+                mode="lines+markers",
+                line={"color": "#80868b", "dash": "dot"},
+            )
+        )
     fig.add_trace(
         go.Bar(x=past.index, y=past["precip"], name="Lượng mưa đã đo (mm)", marker_color=RAIN_COLOR, opacity=0.45)
     )
@@ -129,6 +146,15 @@ def cached_local_skill(city: str, cfg: dict):
     return local_skill(city, cfg)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_nwp(lat: float, lon: float) -> pd.DataFrame | None:
+    """Open-Meteo NWP forecast, or None if it cannot be fetched (the comparison is optional)."""
+    try:
+        return fetch_nwp_forecast(lat, lon)
+    except Exception:
+        return None
+
+
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
 def cached_live_forecast(city: str, cfg: dict):
     return live_forecast(city, cfg)
@@ -148,6 +174,7 @@ except Exception as exc:  # network or API errors: explain instead of a stack tr
     st.stop()
 
 today = pd.Timestamp.now(tz="UTC").normalize()
+nwp = cached_nwp(location.lat, location.lon)
 upcoming = fc[fc.index >= today]
 first = upcoming.iloc[0] if not upcoming.empty else fc.iloc[-1]
 first_day = upcoming.index[0] if not upcoming.empty else fc.index[-1]
@@ -165,10 +192,11 @@ st.markdown(
 
 st.subheader("Các ngày tới")
 for col, (day, row) in zip(st.columns(len(fc)), fc.iterrows(), strict=True):
-    col.markdown(day_card(day, today, row["temp"], row["rain_prob"]), unsafe_allow_html=True)
+    nwp_row = nwp.loc[day] if nwp is not None and day in nwp.index else None
+    col.markdown(day_card(day, today, row["temp"], row["rain_prob"], nwp_row), unsafe_allow_html=True)
 
 st.subheader("14 ngày qua và dự báo")
-st.plotly_chart(history_chart(weather, fc), width="stretch")
+st.plotly_chart(history_chart(weather, fc, nwp), width="stretch")
 
 st.subheader("Độ tin cậy ở địa điểm này")
 try:
@@ -216,5 +244,6 @@ c5.metric("Áp suất", f"{obs['pressure']:.0f} hPa")
 st.caption(
     f"Dự báo thử nghiệm của mô hình {FORECAST_MODEL} (nhiệt độ trung bình ngày; mưa = lượng mưa > "
     f"{cfg.get('rain_threshold_mm', 1.0):g} mm/ngày), ngày tính theo giờ UTC. Dữ liệu ERA5 (Open-Meteo) đến "
-    f"{era5_end:%d/%m/%Y}; các ngày sau đó lấy từ Open-Meteo Forecast API. Không dùng cho mục đích an toàn."
+    f"{era5_end:%d/%m/%Y}; các ngày sau đó lấy từ Open-Meteo Forecast API. "
+    "Dòng “Open-Meteo” là dự báo số (NWP) chính thức của Open-Meteo, chỉ để so sánh. Không dùng cho mục đích an toàn."
 )
