@@ -21,10 +21,12 @@ pip install -e ".[dev,notebook]"
 
 pytest                                                 # offline unit tests (no network calls)
 python -m meteo.pipeline --city hanoi --tf 1d --task rain
-streamlit run app.py                                   # web app at http://localhost:8501
+uvicorn meteo.api:app --reload                         # web app at http://127.0.0.1:8000
+streamlit run app.py                                   # Streamlit version at http://localhost:8501
 ```
 
-The web app has two pages that share the selected place (any place can be searched in the sidebar):
+The web app (FastAPI + HTML/JS, `web/`; JSON API documented at `/api/docs`) and the Streamlit app have the same
+two pages, which share the selected place (any place can be searched):
 
 - **Dự báo thời tiết** (forecast): like a weather website, for any place. Current conditions (feels-like, wind,
   UV, pressure, sunrise/sunset, air quality), the next 24 hours and the 7-day outlook come from Open-Meteo's NWP in
@@ -57,6 +59,7 @@ required) and caches it in `data/` (not committed).
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline ·
                forecast (live ML forecast) · nwp (Open-Meteo NWP, air quality) · locations · ui
+web/           web app front end (HTML/CSS/JS, Plotly.js) served by meteo.api (FastAPI) · Dockerfile to run it
 app.py         Streamlit app entry point (navigation)
 pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis
