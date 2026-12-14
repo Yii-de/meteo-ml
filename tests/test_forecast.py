@@ -123,3 +123,31 @@ def test_local_skill_scores_both_tasks_on_the_design_period_only(monkeypatch):
     assert {"error", "skill_vs_clim", "skill_vs_pers", "n"} <= set(skill.columns)
     assert skill["n"].max() <= (pd.Timestamp("2022-09-01", tz="UTC") - weather.index[0]).days
     assert skill.notna().all().all()
+
+
+def test_fetch_nwp_forecast_parses_open_meteo_daily_forecast(monkeypatch):
+    import meteo.data as data_mod
+    from meteo.data import FORECAST_URL
+    from tests.test_data import _FakeResponse
+
+    seen = {}
+    payload = {
+        "daily": {
+            "time": ["2026-12-14", "2026-12-15"],
+            "temperature_2m_mean": [20.1, 18.4],
+            "precipitation_sum": [1.0, 2.6],
+            "precipitation_probability_max": [72, None],
+        }
+    }
+
+    def fake_get(url, params, timeout):
+        seen.update(url=url, **params)
+        return _FakeResponse(payload=payload)
+
+    monkeypatch.setattr(data_mod.requests, "get", fake_get)
+    nwp = fc.fetch_nwp_forecast(21.0, 105.8, days=2)
+
+    assert seen["url"] == FORECAST_URL and seen["forecast_days"] == 2
+    assert nwp.index[0] == pd.Timestamp("2026-12-14", tz="UTC")
+    assert nwp["precip"].iloc[1] == 2.6
+    assert nwp["precip_prob"].iloc[0] == pytest.approx(0.72) and pd.isna(nwp["precip_prob"].iloc[1])
