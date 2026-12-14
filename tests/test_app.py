@@ -183,3 +183,13 @@ def test_charts_use_one_color_per_model_and_open_on_the_latest_year(offline_app)
     xaxis = series["layout"]["xaxis"]
     assert xaxis["rangeslider"]["visible"] is True
     assert pd.Timestamp(xaxis["range"][1]) - pd.Timestamp(xaxis["range"][0]) <= pd.Timedelta(days=365)
+
+
+@pytest.mark.parametrize("task", ["temp", "rain"])
+def test_every_kpi_and_table_column_is_explained_in_vietnamese(offline_app, task):
+    at = _run_walk_forward(offline_app, task)
+    assert all(m.proto.help for m in at.metric), "every KPI card needs a tooltip"
+    assert at.expander[0].label == "Giải thích thuật ngữ"
+    glossary = at.expander[0].markdown[0].value
+    for header in at.dataframe[0].value.columns:
+        assert f"**{header}**" in glossary, f"{header} is not explained"

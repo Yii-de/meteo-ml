@@ -35,6 +35,26 @@ TASK_LABELS = {"temp": "Temperature", "rain": "Rain probability"}
 MODEL_COLORS = {"persistence": "#9aa0a6", "climatology": "#5f6368", "linear": "#1f77b4", "lightgbm": "#ff7f0e"}
 BASELINE_DASH = {"persistence": "dash", "climatology": "dot", "linear": "solid", "lightgbm": "solid"}
 
+# Short Vietnamese explanations shown as tooltips (KPI cards, table headers) and in the glossary.
+GLOSSARY = {
+    "n": "Số mẫu dự báo ngoài mẫu (out-of-sample) được chấm điểm.",
+    "MAE": "Sai số tuyệt đối trung bình: trung bình mỗi lần dự báo lệch bao nhiêu °C. Càng nhỏ càng tốt.",
+    "RMSE": "Căn của sai số bình phương trung bình: giống MAE nhưng phạt nặng các lần lệch lớn. Càng nhỏ càng tốt.",
+    "Bias": "Độ lệch hệ thống: dương là dự báo cao hơn thực tế, âm là thấp hơn. Càng gần 0 càng tốt.",
+    "Brier": "Sai số bình phương của xác suất mưa (0 = hoàn hảo). Đo cả độ đúng lẫn độ tin cậy. Càng nhỏ càng tốt.",
+    "Log loss": "Phạt nặng khi tự tin sai (ví dụ báo 95% mưa mà trời nắng). Càng nhỏ càng tốt.",
+    "ROC-AUC": "Khả năng xếp ngày mưa có xác suất cao hơn ngày khô (0.5 = đoán mò, 1 = hoàn hảo).",
+    "PR-AUC": "Giống ROC-AUC nhưng tập trung vào các ngày mưa; hữu ích khi mưa hiếm. Càng lớn càng tốt.",
+    "CSI": "Chỉ số thành công: số lần báo mưa đúng / (đúng + báo nhầm + bỏ sót). Càng lớn càng tốt.",
+    "Accuracy": "Tỷ lệ dự báo mưa/không mưa đúng. Dễ bị đánh lừa khi mưa hiếm.",
+    "Skill vs Clim": "Mức cải thiện so với Climatology (trung bình nhiều năm cùng ngày). "
+    "> 0 là tốt hơn, 1 là hoàn hảo, < 0 là tệ hơn.",
+    "Skill vs Pers": 'Mức cải thiện so với Persistence ("mai giống hôm nay"). > 0 là tốt hơn, < 0 là tệ hơn.',
+    "Climatology": "Baseline: dự báo bằng giá trị trung bình nhiều năm của cùng ngày (và giờ) trong năm.",
+    "Persistence": "Baseline: dự báo rằng thời tiết sắp tới giống hệt hiện tại.",
+    "Walk-forward": "Huấn luyện trên quá khứ rồi dự báo 3 tháng kế tiếp, lặp lại theo thời gian: mô phỏng dùng thật.",
+}
+
 # Summary columns shown in the comparison table: column -> (header, format, best is "min", "max" or "abs").
 # `skill_score` / `brier_skill_score` are left out because they equal `skill_vs_clim`.
 TABLE_COLUMNS = {
@@ -79,6 +99,10 @@ def default_model(summary, task: str) -> str:
     return candidates[col].idxmin()
 
 
+def kpi_help(key: str) -> str | None:
+    return GLOSSARY.get(TABLE_COLUMNS[key][0]) if key in TABLE_COLUMNS else None
+
+
 def kpi_cards(summary, model: str, task: str) -> None:
     """One st.metric per KPI; the delta compares `model` with the best baseline on that KPI."""
     row = summary.loc[model]
@@ -86,13 +110,15 @@ def kpi_cards(summary, model: str, task: str) -> None:
     for col, (key, label, fmt, lower_better) in zip(st.columns(len(KPIS[task])), KPIS[task], strict=True):
         value = row.get(key)
         if value is None or value != value:  # missing or NaN (e.g. a baseline's skill against itself)
-            col.metric(label, "–")
+            col.metric(label, "–", help=kpi_help(key))
             continue
         delta = None
         if not key.startswith("skill") and key in bases and bases[key].notna().any():
             best = bases[key].min() if lower_better else bases[key].max()
             delta = fmt.format(value - best) + " vs best baseline"
-        col.metric(label, fmt.format(value), delta, delta_color="inverse" if lower_better else "normal")
+        col.metric(
+            label, fmt.format(value), delta, delta_color="inverse" if lower_better else "normal", help=kpi_help(key)
+        )
 
 
 def fold_metrics(exps: dict, task: str) -> pd.DataFrame:
@@ -224,9 +250,18 @@ if "threshold" in wf.folds:
 st.caption(info)
 
 st.subheader("Model Comparison")
-st.dataframe(comparison_table(summary), width="stretch")
+st.dataframe(
+    comparison_table(summary),
+    width="stretch",
+    column_config={
+        header: st.column_config.Column(help=GLOSSARY.get(header)) for header, _, _ in TABLE_COLUMNS.values()
+    },
+)
 if task == "rain" and "rain_rate" in summary:
     st.caption(f"Rain rate in the scored period: {summary['rain_rate'].iloc[0]:.1%} of test bars.")
+
+with st.expander("Giải thích thuật ngữ"):
+    st.markdown("\n".join(f"- **{term}**: {text}" for term, text in GLOSSARY.items()))
 
 tab_series, tab_folds, tab_imp = st.tabs(["Actual vs Predicted", "Per-fold metrics", "Feature importance"])
 
