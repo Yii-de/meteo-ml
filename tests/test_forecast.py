@@ -213,3 +213,15 @@ def test_live_weather_corrects_the_forecast_api_offset(monkeypatch):
 
     assert weather.attrs["input_bias"]["temp"] == pytest.approx(3.0)
     pd.testing.assert_series_equal(weather["temp"].iloc[-6:], full["temp"].iloc[-6:], check_freq=False)
+
+
+@pytest.mark.parametrize(
+    ("worst", "level"), [(0.3, "good"), (0.05, "fair"), (0.01, "fair"), (0.0, "poor"), (-0.2, "poor")]
+)
+def test_trust_level_uses_the_worst_skill_one_day_ahead(worst, level):
+    index = pd.MultiIndex.from_product([["temp", "rain"], [1, 2]], names=["task", "horizon"])
+    skill = pd.DataFrame({"skill_vs_clim": 0.5, "skill_vs_pers": 0.4}, index=index)
+    skill.loc[("rain", 1), "skill_vs_pers"] = worst
+    skill.loc[("temp", 2), "skill_vs_clim"] = -1.0  # day 2 does not change tomorrow's verdict
+    assert fc.trust_level(skill) == level
+    assert fc.TRUST_TEXT[level]
