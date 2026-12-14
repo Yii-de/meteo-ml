@@ -82,7 +82,7 @@ def test_app_shows_every_model_and_kpi_cards_against_both_baselines(offline_app,
     at = _run_walk_forward(offline_app, task)
     table = at.dataframe[0].value
     assert list(table.index) == ["persistence", "climatology", "linear", "lightgbm"]
-    assert {"skill_vs_clim", "skill_vs_pers"}.issubset(table.columns)
+    assert {"Skill vs Clim", "Skill vs Pers"}.issubset(table.columns)
 
     labels = [m.label for m in at.metric]
     assert labels[0] == first_kpi
@@ -153,3 +153,13 @@ def test_going_back_to_a_selection_already_run_shows_it_without_the_button(offli
     at.run()
     assert not at.exception
     assert at.dataframe, "results of a selection already run should come back from the cache"
+
+
+@pytest.mark.parametrize("task", ["temp", "rain"])
+def test_comparison_table_is_readable_without_duplicate_skill_columns(offline_app, task):
+    at = _run_walk_forward(offline_app, task)
+    table = at.dataframe[0].value
+    assert "Skill vs Clim" in table.columns and "Skill vs Pers" in table.columns
+    assert not {"skill_score", "brier_skill_score", "rain_rate"} & set(table.columns)
+    assert ("MAE" in table.columns) == (task == "temp")
+    assert ("Brier" in table.columns) == (task == "rain")

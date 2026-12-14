@@ -28,6 +28,41 @@ KPIS = {
 }
 
 
+# Summary columns shown in the comparison table: column -> (header, format, best is "min", "max" or "abs").
+# `skill_score` / `brier_skill_score` are left out because they equal `skill_vs_clim`.
+TABLE_COLUMNS = {
+    "n": ("n", "{:,.0f}", None),
+    "mae": ("MAE", "{:.3f}", "min"),
+    "rmse": ("RMSE", "{:.3f}", "min"),
+    "bias": ("Bias", "{:+.3f}", "abs"),
+    "brier": ("Brier", "{:.4f}", "min"),
+    "log_loss": ("Log loss", "{:.4f}", "min"),
+    "roc_auc": ("ROC-AUC", "{:.3f}", "max"),
+    "pr_auc": ("PR-AUC", "{:.3f}", "max"),
+    "csi": ("CSI", "{:.3f}", "max"),
+    "accuracy": ("Accuracy", "{:.3f}", "max"),
+    "skill_vs_clim": ("Skill vs Clim", "{:+.3f}", "max"),
+    "skill_vs_pers": ("Skill vs Pers", "{:+.3f}", "max"),
+}
+
+
+def comparison_table(summary: pd.DataFrame):
+    """Readable, formatted summary with the best value of each metric in bold."""
+    cols = [c for c in TABLE_COLUMNS if c in summary and summary[c].notna().any()]
+    table = summary[cols].rename(columns={c: TABLE_COLUMNS[c][0] for c in cols})
+    styler = table.style.format({TABLE_COLUMNS[c][0]: TABLE_COLUMNS[c][1] for c in cols}, na_rep="–")
+    for c in cols:
+        rule, header = TABLE_COLUMNS[c][2], TABLE_COLUMNS[c][0]
+        if rule is None:
+            continue
+        values = table[header].abs() if rule == "abs" else table[header]
+        best = values.max() if rule == "max" else values.min()
+        styler = styler.apply(
+            lambda col, v=values, b=best: ["font-weight: bold" if x == b else "" for x in v], subset=[header]
+        )
+    return styler
+
+
 def default_model(summary, task: str) -> str:
     """Best non-baseline model by the first KPI (MAE for temp, Brier for rain); falls back to the first row."""
     col = KPIS[task][0][0]
@@ -133,7 +168,9 @@ chosen = st.selectbox("Inspect model predictions", models, index=models.index(de
 kpi_cards(summary, chosen, task)
 
 st.subheader("Model Comparison")
-st.dataframe(summary.style.format("{:.4f}", na_rep="–"), width="stretch")
+st.dataframe(comparison_table(summary), width="stretch")
+if task == "rain" and "rain_rate" in summary:
+    st.caption(f"Rain rate in the scored period: {summary['rain_rate'].iloc[0]:.1%} of test bars.")
 
 tab_series, tab_folds, tab_imp = st.tabs(["Actual vs Predicted", "Per-fold metrics", "Feature importance"])
 
