@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pandas as pd
+import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -50,6 +53,49 @@ def kpi_cards(summary, model: str, task: str) -> None:
         col.metric(label, fmt.format(value), delta, delta_color="inverse" if lower_better else "normal")
 
 
+def fold_metrics(exps: dict, task: str) -> pd.DataFrame:
+    """Per-fold error (MAE for temp, Brier for rain) and MSE/Brier skill vs Climatology for every model.
+
+    All models share the same walk-forward splits, so fold `k` covers the same test window for each of them.
+    """
+    clim = exps["climatology"].wf.predictions if "climatology" in exps else None
+    rows = []
+    for name, exp in exps.items():
+        p = exp.wf.predictions
+        fc = p["proba"] if task == "rain" else p["y_pred"]
+        sq = (fc - p["y_true"]) ** 2
+        if clim is not None and name != "climatology":
+            clim_fc = (clim["proba"] if task == "rain" else clim["y_pred"]).reindex(p.index)
+            clim_sq = (clim_fc - p["y_true"]) ** 2
+        else:
+            clim_sq = pd.Series(np.nan, index=p.index)
+        for fold, idx in p.groupby("fold").groups.items():
+            err = sq.loc[idx].mean() if task == "rain" else (fc.loc[idx] - p.loc[idx, "y_true"]).abs().mean()
+            base = clim_sq.loc[idx].mean()
+            skill = 1.0 - sq.loc[idx].mean() / base if base > 0 else np.nan
+            rows.append(
+                {"model": name, "fold": int(fold), "test_start": idx.min(), "error": err, "skill_vs_clim": skill}
+            )
+    return pd.DataFrame(rows)
+
+
+def actual_vs_predicted(preds: pd.DataFrame, task: str, model: str) -> go.Figure:
+    fig = go.Figure()
+    if task == "rain":
+        fig.add_trace(go.Scatter(x=preds.index, y=preds["proba"], name=f"P(rain) ({model})", line={"width": 1}))
+        rainy = preds[preds["y_true"] == 1]
+        fig.add_trace(go.Scatter(x=rainy.index, y=np.ones(len(rainy)), mode="markers", name="Observed rain"))
+        if "threshold" in preds:
+            fig.add_trace(go.Scatter(x=preds.index, y=preds["threshold"], name="Threshold", line={"dash": "dot"}))
+        fig.update_yaxes(title="Probability", range=[-0.02, 1.05])
+    else:
+        fig.add_trace(go.Scatter(x=preds.index, y=preds["y_true"], name="Actual", line={"width": 1}))
+        fig.add_trace(go.Scatter(x=preds.index, y=preds["y_pred"], name=f"Predicted ({model})", line={"width": 1}))
+        fig.update_yaxes(title="Temperature (°C)")
+    fig.update_layout(height=420, margin={"t": 30}, legend={"orientation": "h"})
+    return fig
+
+
 @st.cache_data(show_spinner=False)
 def cached_run_all(city: str, tf: str, task: str, cfg: dict, horizon: int, models: tuple[str, ...]):
     """Walk-forward results for one selection, cached so reruns (widget changes) do not refit models."""
@@ -87,9 +133,32 @@ kpi_cards(summary, chosen, task)
 st.subheader("Model Comparison")
 st.dataframe(summary.style.format("{:.4f}", na_rep="–"), width="stretch")
 
-preds = exps[chosen].wf.predictions
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=preds.index, y=preds["y_true"], name="Actual"))
-y_col = "proba" if task == "rain" else "y_pred"
-fig.add_trace(go.Scatter(x=preds.index, y=preds[y_col], name=f"Predicted ({chosen})"))
-st.plotly_chart(fig, width="stretch")
+tab_series, tab_folds, tab_imp = st.tabs(["Actual vs Predicted", "Per-fold metrics", "Feature importance"])
+
+with tab_series:
+    st.plotly_chart(actual_vs_predicted(exps[chosen].wf.predictions, task, chosen), width="stretch")
+
+with tab_folds:
+    folds = fold_metrics(exps, task)
+    err_label = "Brier" if task == "rain" else "MAE (°C)"
+    fig = px.line(folds, x="test_start", y="error", color="model", markers=True, labels={"error": err_label})
+    fig.update_layout(height=360, margin={"t": 30}, xaxis_title="Fold test start")
+    st.plotly_chart(fig, width="stretch")
+    skill = folds.dropna(subset=["skill_vs_clim"])
+    if not skill.empty:
+        skill_label = "Brier Skill Score vs Climatology" if task == "rain" else "Skill Score vs Climatology"
+        fig = px.line(skill, x="test_start", y="skill_vs_clim", color="model", markers=True)
+        fig.add_hline(y=0, line_dash="dot", line_color="grey")
+        fig.update_layout(height=360, margin={"t": 30}, xaxis_title="Fold test start", yaxis_title=skill_label)
+        st.plotly_chart(fig, width="stretch")
+
+with tab_imp:
+    importance = exps[chosen].wf.importance
+    if importance is None:
+        st.info(f"`{chosen}` has no feature importance (baselines read one column or a lookup table).")
+    else:
+        top = importance.head(15).iloc[::-1]
+        fig = px.bar(x=top.values, y=top.index, orientation="h", labels={"x": "Mean normalized importance", "y": ""})
+        fig.update_layout(height=480, margin={"t": 30})
+        st.caption("Gain for LightGBM, |coefficient| on standardized features for linear; averaged over folds.")
+        st.plotly_chart(fig, width="stretch")

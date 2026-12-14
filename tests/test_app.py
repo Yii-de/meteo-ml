@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -96,3 +99,45 @@ def test_kpi_cards_show_a_dash_for_a_baseline_skill_against_itself(offline_app):
     by_label = {m.label: m.value for m in at.metric}
     assert by_label["Skill vs Climatology"] == "–"
     assert by_label["Skill vs Persistence"] != "–"
+
+
+def _figures(at: AppTest) -> list[dict]:
+    return [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
+
+
+@pytest.mark.parametrize("task", ["temp", "rain"])
+def test_app_draws_series_per_fold_and_importance_charts(offline_app, task):
+    at = _run_walk_forward(offline_app, task)
+    assert [t.label for t in at.tabs] == ["Actual vs Predicted", "Per-fold metrics", "Feature importance"]
+    figs = _figures(at)
+    assert len(figs) == 4, "series, per-fold error, per-fold skill and importance charts expected"
+
+    importance = figs[-1]["data"][0]
+    assert importance["orientation"] == "h"
+    assert 0 < len(importance["y"]) <= 15
+
+
+def test_per_fold_error_matches_walk_forward_folds(offline_app):
+    at = _run_walk_forward(offline_app, "temp")
+    error_fig = _figures(at)[1]
+    by_model = {trace["name"]: trace["y"] for trace in error_fig["data"]}
+
+    cfg = pipeline.load_config()
+    _, exps = pipeline.run_all("hanoi", "1d", "temp", cfg, horizon=1)
+    for name, exp in exps.items():
+        np.testing.assert_allclose(_values(by_model[name]), exp.wf.folds["mae"].to_numpy())
+
+
+def _values(y) -> np.ndarray:
+    """Plotly may serialize arrays as a list or as a typed-array dict ({"dtype", "bdata"})."""
+    if isinstance(y, dict):
+        return np.frombuffer(base64.b64decode(y["bdata"]), dtype=y["dtype"])
+    return np.asarray(y, dtype=float)
+
+
+def test_baseline_has_no_feature_importance(offline_app):
+    at = _run_walk_forward(offline_app)
+    _widget(at.selectbox, "Inspect model predictions").set_value("persistence")
+    at.run()
+    assert not at.exception
+    assert any("no feature importance" in info.value for info in at.info)
