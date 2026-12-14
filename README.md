@@ -21,8 +21,19 @@ pip install -e ".[dev,notebook]"
 
 pytest                                                 # offline unit tests (no network calls)
 python -m meteo.pipeline --city hanoi --tf 1d --task rain
-streamlit run app.py                                   # dashboard at http://localhost:8501
+streamlit run app.py                                   # web app at http://localhost:8501
 ```
+
+The web app has two pages that share the selected place (any place can be searched in the sidebar):
+
+- **Dự báo thời tiết** (forecast): today and the next 3 days (daily mean temperature, chance of rain > 1 mm), the
+  last 14 days, how much the model beats Climatology and Persistence at that place, and Open-Meteo's own NWP
+  forecast for comparison. Searched places use daily data; their history is downloaded once and cached in `data/`.
+- **Kiểm chứng mô hình** (model verification): walk-forward results of every model on the Design period, KPI cards,
+  per-fold metrics and feature importance.
+
+The forecast models are retrained on all published ERA5 bars (holdout included) **only to issue a live forecast**;
+every evaluation shown in the app uses the Design period. Open-Meteo's free API is for non-commercial use.
 
 The first run downloads historical weather data from the **Open-Meteo Archive API** (ERA5 reanalysis, no API key
 required) and caches it in `data/` (not committed).
@@ -41,8 +52,10 @@ required) and caches it in `data/` (not committed).
 ## Project layout
 
 ```text
-src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline
-app.py         Streamlit dashboard
+src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline ·
+               forecast (live forecast) · locations (place search) · ui (shared Streamlit widgets)
+app.py         Streamlit app entry point (navigation)
+pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis
 docs/          CONTRACTS.md (team interface contract) · GIAI-THICH.md (Vietnamese guide)
 tests/         pytest suite (synthetic offline data)
