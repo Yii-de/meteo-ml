@@ -1,4 +1,4 @@
-"""Offline tests for the user-facing forecast page (pages/1_Dự_báo_thời_tiết.py)."""
+"""Offline tests for the user-facing forecast page (pages/forecast.py)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 import meteo.forecast as fc
 from tests.helpers import synthetic_weather
 
-PAGE = str(Path(__file__).resolve().parents[1] / "pages" / "1_Dự_báo_thời_tiết.py")
+PAGE = str(Path(__file__).resolve().parents[1] / "pages" / "forecast.py")
 
 
 def _fake_result(rain_probs=(0.8, 0.4, 0.1)):
@@ -81,3 +81,12 @@ def test_forecast_page_explains_network_errors(monkeypatch):
     at = AppTest.from_file(PAGE, default_timeout=30).run()
     assert not at.exception
     assert "Không tải được dữ liệu" in at.error[0].value
+
+
+def test_app_opens_on_the_forecast_page_with_model_check_in_the_menu(page):
+    at = AppTest.from_file(str(Path(PAGE).parents[1] / "app.py"), default_timeout=30).run()
+    assert not at.exception
+    assert at.title[0].value == "Dự báo thời tiết"
+    at.switch_page("pages/model_check.py").run()
+    assert not at.exception
+    assert "Load & Run Walk-Forward" in at.info[0].value
