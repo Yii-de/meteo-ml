@@ -31,6 +31,36 @@ FORECAST_MODEL = "lightgbm"  # best ML model on the design period for both tasks
 FORECAST_HORIZONS = (1, 2, 3)  # days ahead shown on the forecast page
 
 
+BIAS_VARS = ("temp", "dew_point", "humidity", "pressure", "wind_speed", "radiation")  # additive state biases
+BIAS_WINDOW = 30  # bars: compare the two sources over the last month they share
+BIAS_MIN_OVERLAP = 7  # fewer shared bars than this: too noisy, no correction
+
+
+def input_bias(
+    reference: pd.DataFrame, other: pd.DataFrame, window: int = BIAS_WINDOW, min_overlap: int = BIAS_MIN_OVERLAP
+) -> pd.Series:
+    """Mean of `other - reference` per variable over their last `window` shared bars (0 when too few).
+
+    Precipitation and wind direction are not corrected: a mean offset is meaningless for them.
+    """
+    shared = reference.index.intersection(other.index)[-window:]
+    if len(shared) < min_overlap:
+        return pd.Series(0.0, index=list(BIAS_VARS))
+    diff = other.loc[shared, list(BIAS_VARS)] - reference.loc[shared, list(BIAS_VARS)]
+    return diff.mean().fillna(0.0)
+
+
+def correct_bias(df: pd.DataFrame, bias: pd.Series) -> pd.DataFrame:
+    """Subtract `bias` from the state variables of `df`, keeping them in their physical range."""
+    out = df.copy()
+    for col, b in bias.items():
+        out[col] = out[col] - b
+    out["humidity"] = out["humidity"].clip(0.0, 100.0)
+    out[["wind_speed", "radiation"]] = out[["wind_speed", "radiation"]].clip(lower=0.0)
+    out["dew_point"] = out[["dew_point", "temp"]].min(axis=1)
+    return out
+
+
 def append_recent(history: pd.DataFrame, recent: pd.DataFrame) -> pd.DataFrame:
     """Append `recent` bars that come after the end of `history`; where both have a bar, `history` wins."""
     if history.empty:
@@ -43,16 +73,24 @@ def live_weather(city: str, cfg: dict, timeframe: str = "1d", update: bool = Tru
     """Quality-controlled weather up to the last closed bar, plus the last bar that came from ERA5.
 
     With `update=True` the ERA5 cache is extended first, then the remaining days come from the forecast API.
+    The API differs from ERA5 by a steady offset at many places (e.g. +3.8 °C at Lhasa, -6 % humidity at
+    Denver), so its bars are corrected by their mean difference to ERA5 over the last `BIAS_WINDOW` shared
+    bars before use (experiment: temperature MAE at +1 day 1.35 -> 1.11 °C over 12 places, design period).
+    The correction is stored in `weather.attrs["input_bias"]`.
     """
     history = load_weather(city, cfg, timeframe=timeframe, clean=False, update=update)
     era5_end = history.index[-1]
     days_missing = (pd.Timestamp.now(tz="UTC").normalize() - era5_end.normalize()).days + 1
+    steps_per_day = 1 if timeframe == "1d" else 24
+    past_days = days_missing + -(-BIAS_WINDOW // steps_per_day)  # reach back far enough to overlap with ERA5
     city_cfg = cfg["cities"][city]
     recent = fetch_recent_weather(
-        city_cfg["lat"], city_cfg["lon"], timeframe=timeframe, past_days=min(max(days_missing, 1), MAX_PAST_DAYS)
+        city_cfg["lat"], city_cfg["lon"], timeframe=timeframe, past_days=min(max(past_days, 1), MAX_PAST_DAYS)
     )
+    bias = input_bias(history, recent)
     max_ffill = cfg.get("qc", {}).get("max_ffill", {}).get(timeframe)
-    weather, _ = quality_control(append_recent(history, recent), timeframe, max_ffill=max_ffill)
+    weather, _ = quality_control(append_recent(history, correct_bias(recent, bias)), timeframe, max_ffill=max_ffill)
+    weather.attrs["input_bias"] = bias
     return weather, era5_end
 
 
