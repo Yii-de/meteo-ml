@@ -16,6 +16,7 @@ from meteo.data import MAX_PAST_DAYS, fetch_recent_weather, load_weather, qualit
 from meteo.features import build_features
 from meteo.labels import make_dataset
 from meteo.models import make_model
+from meteo.pipeline import run_all
 
 FORECAST_MODEL = "lightgbm"  # best ML model on the design period for both tasks (see results/all_summary.csv)
 FORECAST_HORIZONS = (1, 2, 3)  # days ahead shown on the forecast page
@@ -94,3 +95,23 @@ def live_forecast(city: str, cfg: dict, update: bool = True) -> tuple[pd.DataFra
     """
     weather, era5_end = live_weather(city, cfg, timeframe="1d", update=update)
     return weather, forecast(weather, cfg, timeframe="1d", train_end=era5_end), era5_end
+
+
+def local_skill(city: str, cfg: dict, model: str = FORECAST_MODEL) -> pd.DataFrame:
+    """How well `model` forecasts tomorrow at `city`, from walk-forward on the design period only.
+
+    One row per task (`temp`, `rain`) with the error (`mae` or `brier`) and the skill against Climatology and
+    Persistence. `run_all` cuts the data at `holdout_start`, so this never looks at the holdout.
+    """
+    rows = {}
+    for task in ("temp", "rain"):
+        summary, _ = run_all(city, "1d", task, cfg, horizon=1, models=("persistence", "climatology", model))
+        row = summary.loc[model]
+        error = "mae" if task == "temp" else "brier"
+        rows[task] = {
+            "error": float(row[error]),
+            "skill_vs_clim": float(row["skill_vs_clim"]),
+            "skill_vs_pers": float(row["skill_vs_pers"]),
+            "n": int(row["n"]),
+        }
+    return pd.DataFrame.from_dict(rows, orient="index")
