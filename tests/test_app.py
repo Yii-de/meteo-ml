@@ -72,3 +72,27 @@ def test_results_stay_and_are_cached_when_another_widget_changes(offline_app):
     assert not at.exception
     assert at.dataframe, "results disappeared after changing the inspected model"
     assert len(at.calls) == n_calls, "walk-forward was recomputed instead of read from the cache"
+
+
+@pytest.mark.parametrize(("task", "first_kpi"), [("temp", "MAE (°C)"), ("rain", "Brier")])
+def test_app_shows_every_model_and_kpi_cards_against_both_baselines(offline_app, task, first_kpi):
+    at = _run_walk_forward(offline_app, task)
+    table = at.dataframe[0].value
+    assert list(table.index) == ["persistence", "climatology", "linear", "lightgbm"]
+    assert {"skill_vs_clim", "skill_vs_pers"}.issubset(table.columns)
+
+    labels = [m.label for m in at.metric]
+    assert labels[0] == first_kpi
+    assert any("Climatology" in label for label in labels) and any("Persistence" in label for label in labels)
+    assert _widget(at.selectbox, "Inspect model predictions").value not in ("persistence", "climatology")
+    assert all(m.value != "–" for m in at.metric), "an ML model should have a value for every KPI"
+
+
+def test_kpi_cards_show_a_dash_for_a_baseline_skill_against_itself(offline_app):
+    at = _run_walk_forward(offline_app)
+    _widget(at.selectbox, "Inspect model predictions").set_value("climatology")
+    at.run()
+    assert not at.exception
+    by_label = {m.label: m.value for m in at.metric}
+    assert by_label["Skill vs Climatology"] == "–"
+    assert by_label["Skill vs Persistence"] != "–"
