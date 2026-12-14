@@ -119,8 +119,8 @@ def test_local_skill_scores_both_tasks_on_the_design_period_only(monkeypatch):
     weather = synthetic_weather(n=400)  # 2022-01-01 .. 2023-02-04
     monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: weather)
 
-    skill = fc.local_skill("hanoi", cfg)
-    assert list(skill.index) == ["temp", "rain"]
+    skill = fc.local_skill("hanoi", cfg, horizons=(1, 3))
+    assert list(skill.index) == [("temp", 1), ("temp", 3), ("rain", 1), ("rain", 3)]
     assert {"error", "skill_vs_clim", "skill_vs_pers", "n"} <= set(skill.columns)
     assert skill["n"].max() <= (pd.Timestamp("2022-09-01", tz="UTC") - weather.index[0]).days
     assert skill.notna().all().all()

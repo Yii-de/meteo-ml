@@ -174,24 +174,30 @@ def live_forecast(city: str, cfg: dict, update: bool = True) -> tuple[pd.DataFra
     return weather, forecast(weather, cfg, timeframe="1d", train_end=era5_end), era5_end
 
 
-def local_skill(city: str, cfg: dict, model: str = FORECAST_MODEL) -> pd.DataFrame:
-    """How well `model` forecasts tomorrow at `city`, from walk-forward on the design period only.
+def local_skill(
+    city: str, cfg: dict, model: str = FORECAST_MODEL, horizons: tuple[int, ...] = FORECAST_HORIZONS
+) -> pd.DataFrame:
+    """How well `model` forecasts 1, 2, 3... days ahead at `city`, from walk-forward on the design period only.
 
-    One row per task (`temp`, `rain`) with the error (`mae` or `brier`) and the skill against Climatology and
-    Persistence. `run_all` cuts the data at `holdout_start`, so this never looks at the holdout.
+    One row per (task, horizon) with the error (`mae` for temp, `brier` for rain), the skill against Climatology
+    and Persistence, and the number of scored days. `run_all` cuts the data at `holdout_start`, so this never
+    looks at the holdout.
     """
     rows = {}
     for task in ("temp", "rain"):
-        summary, _ = run_all(city, "1d", task, cfg, horizon=1, models=("persistence", "climatology", model))
-        row = summary.loc[model]
         error = "mae" if task == "temp" else "brier"
-        rows[task] = {
-            "error": float(row[error]),
-            "skill_vs_clim": float(row["skill_vs_clim"]),
-            "skill_vs_pers": float(row["skill_vs_pers"]),
-            "n": int(row["n"]),
-        }
-    return pd.DataFrame.from_dict(rows, orient="index")
+        for h in horizons:
+            summary, _ = run_all(city, "1d", task, cfg, horizon=h, models=("persistence", "climatology", model))
+            row = summary.loc[model]
+            rows[(task, h)] = {
+                "error": float(row[error]),
+                "skill_vs_clim": float(row["skill_vs_clim"]),
+                "skill_vs_pers": float(row["skill_vs_pers"]),
+                "n": int(row["n"]),
+            }
+    out = pd.DataFrame.from_dict(rows, orient="index")
+    out.index = pd.MultiIndex.from_tuples(out.index, names=["task", "horizon"])
+    return out
 
 
 def fetch_nwp_forecast(lat: float, lon: float, days: int = 4) -> pd.DataFrame:
