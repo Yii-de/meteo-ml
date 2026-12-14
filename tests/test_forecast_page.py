@@ -20,8 +20,13 @@ APP = str(ROOT / "app.py")  # the forecast page is the default page; run it thro
 
 
 SKILL = pd.DataFrame(
-    {"error": [1.1, 0.16], "skill_vs_clim": [0.8, 0.3], "skill_vs_pers": [0.4, 0.25], "n": [3000, 3000]},
-    index=["temp", "rain"],
+    {
+        "error": [1.1, 1.6, 2.0, 0.16, 0.18, 0.19],
+        "skill_vs_clim": [0.8, 0.45, 0.24, 0.3, 0.15, 0.08],
+        "skill_vs_pers": [0.4, 0.33, 0.33, 0.25, 0.3, 0.3],
+        "n": 3000,
+    },
+    index=pd.MultiIndex.from_product([["temp", "rain"], [1, 2, 3]], names=["task", "horizon"]),
 )
 
 
@@ -153,7 +158,7 @@ def test_search_without_results_or_with_network_error(page, monkeypatch):
 )
 def test_reliability_panel_tells_users_whether_to_trust_the_model(page, monkeypatch, worst_skill, level):
     skill = SKILL.copy()
-    skill.loc["rain", "skill_vs_pers"] = worst_skill
+    skill.loc[("rain", 1), "skill_vs_pers"] = worst_skill
     monkeypatch.setattr(fc, "local_skill", lambda city, cfg: skill)
     at = page.run()
     assert not at.exception
@@ -190,3 +195,12 @@ def test_forecast_page_works_without_the_nwp_comparison(page, monkeypatch):
     at = page.run()
     assert not at.exception
     assert 'class="nwp"' not in _html(at) and "Hôm nay" in _html(at)
+
+
+def test_each_day_shows_its_own_accuracy_and_the_table_by_horizon(page):
+    at = page.run()
+    text = _html(at)
+    assert [f"±{e}°C" in text for e in ("1.1", "1.6", "2.0")] == [True, True, True]
+    table = at.table[0].value
+    assert list(table.index) == ["Dự báo trước 1 ngày", "Dự báo trước 2 ngày", "Dự báo trước 3 ngày"]
+    assert list(table["Nhiệt độ: tốt hơn TB nhiều năm"]) == ["+80%", "+45%", "+24%"]

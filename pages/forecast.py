@@ -28,6 +28,7 @@ CSS = """
 .wx-day .icon {font-size:2.6rem; margin:.4rem 0;}
 .wx-day .temp {font-size:1.6rem; font-weight:700;}
 .wx-day .rain {color:#1a73e8; font-weight:600;}
+.wx-day .acc {opacity:.6; font-size:.75rem; margin-bottom:.3rem;}
 .wx-day .nwp {opacity:.65; font-size:.8rem; margin-top:.5rem; border-top:1px solid rgba(128,128,128,.25);
   padding-top:.4rem;}
 .wx-bar {height:6px; border-radius:3px; background:rgba(128,128,128,.2); margin-top:.4rem;}
@@ -63,16 +64,22 @@ def day_name(day: pd.Timestamp, today: pd.Timestamp) -> str:
 
 
 def day_card(
-    day: pd.Timestamp, today: pd.Timestamp, temp: float, rain_prob: float, nwp: pd.Series | None = None
+    day: pd.Timestamp,
+    today: pd.Timestamp,
+    temp: float,
+    rain_prob: float,
+    nwp: pd.Series | None = None,
+    mae: float | None = None,
 ) -> str:
     icon, desc = sky(rain_prob)
+    accuracy = f'<div class="acc">sai số thường gặp ±{mae:.1f}°C</div>' if mae is not None else ""
     nwp_line = ""
     if nwp is not None and pd.notna(nwp["temp"]):
         nwp_line = f'<div class="nwp">Open-Meteo: {nwp["temp"]:.0f}°C · {nwp["precip"]:.1f} mm</div>'
     return (
         f'<div class="wx-day"><div class="name">{day_name(day, today)}</div>'
         f'<div class="date">{day:%d/%m}</div><div class="icon" title="{html.escape(desc)}">{icon}</div>'
-        f'<div class="temp">{temp:.0f}°C</div><div class="rain">💧 {rain_prob:.0%}</div>'
+        f'<div class="temp">{temp:.0f}°C</div>{accuracy}<div class="rain">💧 {rain_prob:.0%}</div>'
         f'<div class="wx-bar"><div style="width:{rain_prob:.0%}"></div></div>{nwp_line}</div>'
     )
 
@@ -132,8 +139,8 @@ def history_chart(weather: pd.DataFrame, fc: pd.DataFrame, nwp: pd.DataFrame | N
 
 
 def trust_verdict(skill: pd.DataFrame) -> tuple[str, str]:
-    """Plain-language verdict: is the model better than both simple forecasts at this place?"""
-    worst = float(skill[["skill_vs_clim", "skill_vs_pers"]].min().min())
+    """Plain-language verdict for tomorrow's forecast: is the model better than both simple forecasts here?"""
+    worst = float(skill.xs(1, level="horizon")[["skill_vs_clim", "skill_vs_pers"]].min().min())
     if worst > 0.05:
         return "success", "Mô hình dự báo tốt hơn cả hai cách đơn giản (trung bình nhiều năm và “mai giống hôm nay”)."
     if worst > 0:
@@ -190,24 +197,30 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+skill, skill_error = None, None
+try:
+    with st.spinner("Đang kiểm chứng mô hình trên dữ liệu quá khứ của địa điểm này..."):
+        skill = cached_local_skill(city, cfg)
+except Exception as exc:  # too little history or a network error: the forecast itself is still shown
+    skill_error = type(exc).__name__
+
 st.subheader("Các ngày tới")
 for col, (day, row) in zip(st.columns(len(fc)), fc.iterrows(), strict=True):
     nwp_row = nwp.loc[day] if nwp is not None and day in nwp.index else None
-    col.markdown(day_card(day, today, row["temp"], row["rain_prob"], nwp_row), unsafe_allow_html=True)
+    key = ("temp", int(row["horizon"]))
+    mae = float(skill.loc[key, "error"]) if skill is not None and key in skill.index else None
+    col.markdown(day_card(day, today, row["temp"], row["rain_prob"], nwp_row, mae), unsafe_allow_html=True)
 
 st.subheader("14 ngày qua và dự báo")
 st.plotly_chart(history_chart(weather, fc, nwp), width="stretch")
 
 st.subheader("Độ tin cậy ở địa điểm này")
-try:
-    with st.spinner("Đang kiểm chứng mô hình trên dữ liệu quá khứ của địa điểm này..."):
-        skill = cached_local_skill(city, cfg)
-except Exception as exc:  # too little history or a network error: the forecast itself is still shown
-    st.info(f"Chưa kiểm chứng được mô hình ở đây ({type(exc).__name__}).")
+if skill is None:
+    st.info(f"Chưa kiểm chứng được mô hình ở đây ({skill_error}).")
 else:
     level, verdict = trust_verdict(skill)
     getattr(st, level)(verdict)
-    t, r = skill.loc["temp"], skill.loc["rain"]
+    t, r = skill.loc[("temp", 1)], skill.loc[("rain", 1)]
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Sai số nhiệt độ", f"±{t['error']:.1f}°C", help="Trung bình mỗi ngày dự báo lệch bao nhiêu (MAE).")
     k2.metric(
@@ -229,6 +242,16 @@ else:
         f"Kiểm chứng walk-forward cho dự báo ngày mai trên {int(t['n']):,} ngày trước {cfg['holdout_start']} "
         "(mô hình luôn chỉ học từ quá khứ của ngày được dự báo)."
     )
+    by_day = pd.DataFrame(
+        {
+            "Sai số nhiệt độ (°C)": skill.loc["temp", "error"].map("±{:.1f}".format),
+            "Nhiệt độ: tốt hơn TB nhiều năm": skill.loc["temp", "skill_vs_clim"].map("{:+.0%}".format),
+            "Mưa: tốt hơn TB nhiều năm": skill.loc["rain", "skill_vs_clim"].map("{:+.0%}".format),
+        }
+    )
+    by_day.index = [f"Dự báo trước {h} ngày" for h in by_day.index]
+    st.markdown("**Càng xa càng kém chính xác:**")
+    st.table(by_day)
     st.page_link("pages/model_check.py", label="Xem chi tiết ở trang Kiểm chứng mô hình", icon="📊")
 
 last_day = weather.index[-1]
