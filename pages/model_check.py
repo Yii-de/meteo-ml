@@ -10,6 +10,7 @@ import streamlit as st
 
 from meteo.models import MODEL_NAMES
 from meteo.pipeline import BASELINES, load_config, run_all
+from meteo.ui import location_picker
 
 # (column, label, format, lower_is_better) for the KPI cards of each task.
 KPIS = {
@@ -205,9 +206,12 @@ def cached_run_all(city: str, tf: str, task: str, cfg: dict, horizon: int, model
 
 cfg = load_config()
 
-st.sidebar.header("Forecast Settings")
-city = st.sidebar.selectbox("City", list(cfg["cities"].keys()), format_func=lambda k: cfg["cities"][k]["name"])
-tf = st.sidebar.selectbox("Timeframe", cfg["timeframes"], format_func=lambda k: TF_LABELS.get(k, (k,))[0])
+configured = set(cfg["cities"])
+location, cfg, city = location_picker(cfg)
+st.sidebar.header("⚙️ Thiết lập mô hình")
+# Hourly history for a searched place is ~24x larger to download and fit, so it is offered for config cities only.
+timeframes = cfg["timeframes"] if city in configured else ["1d"]
+tf = st.sidebar.selectbox("Timeframe", timeframes, format_func=lambda k: TF_LABELS.get(k, (k,))[0])
 task = st.sidebar.selectbox("Task", cfg["tasks"], format_func=lambda k: TASK_LABELS.get(k, k))
 unit = TF_LABELS.get(tf, (tf, "bar"))[1]
 horizon = int(
