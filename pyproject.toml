@@ -23,12 +23,14 @@ dependencies = [
     "lightgbm",
     "streamlit",
     "plotly",
+    "fastapi",
+    "uvicorn",
     "pyarrow",
     "pyyaml",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6"]
+dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6", "httpx"]
 notebook = ["jupyter", "matplotlib", "tabulate"]
 docs = ["mkdocs-material", "mkdocstrings[python]"]
 
