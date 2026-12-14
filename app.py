@@ -28,6 +28,9 @@ KPIS = {
 }
 
 
+TF_LABELS = {"1d": ("Daily", "day"), "1h": ("Hourly", "hour")}
+TASK_LABELS = {"temp": "Temperature", "rain": "Rain probability"}
+
 # Summary columns shown in the comparison table: column -> (header, format, best is "min", "max" or "abs").
 # `skill_score` / `brier_skill_score` are left out because they equal `skill_vs_clim`.
 TABLE_COLUMNS = {
@@ -142,11 +145,14 @@ cfg = load_config()
 
 st.sidebar.header("Forecast Settings")
 city = st.sidebar.selectbox("City", list(cfg["cities"].keys()), format_func=lambda k: cfg["cities"][k]["name"])
-tf = st.sidebar.selectbox("Timeframe", cfg["timeframes"])
-task = st.sidebar.selectbox("Task", cfg["tasks"])
-horizon = int(st.sidebar.number_input("Horizon (bars)", min_value=1, max_value=168, value=int(cfg["horizons"][tf])))
+tf = st.sidebar.selectbox("Timeframe", cfg["timeframes"], format_func=lambda k: TF_LABELS.get(k, (k,))[0])
+task = st.sidebar.selectbox("Task", cfg["tasks"], format_func=lambda k: TASK_LABELS.get(k, k))
+unit = TF_LABELS.get(tf, (tf, "bar"))[1]
+horizon = int(
+    st.sidebar.number_input(f"Horizon ({unit}s ahead)", min_value=1, max_value=168, value=int(cfg["horizons"][tf]))
+)
 
-st.title(f"Weather Forecast · {cfg['cities'][city]['name']} ({tf}, {task})")
+st.title(f"{cfg['cities'][city]['name']} · {TASK_LABELS.get(task, task)}, +{horizon} {unit}{'s' * (horizon > 1)} ahead")
 st.caption(f"Design period only (< {cfg['holdout_start']}): the holdout is never shown here.")
 
 # Remember every selection already run: later widget changes (picking a model, or going back to an earlier
@@ -166,6 +172,19 @@ with st.spinner("Loading Open-Meteo data & running walk-forward..."):
 models = list(exps.keys())
 chosen = st.selectbox("Inspect model predictions", models, index=models.index(default_model(summary, task)))
 kpi_cards(summary, chosen, task)
+wf = exps[chosen].wf
+info = (
+    f"{len(wf.folds)} walk-forward folds · {len(wf.predictions):,} out-of-sample predictions · "
+    f"{wf.predictions.index.min():%Y-%m-%d} → {wf.predictions.index.max():%Y-%m-%d}"
+)
+if "threshold" in wf.folds:
+    thr = wf.folds["threshold"]
+    info += (
+        f" · rain threshold {thr.iloc[0]:.2f}"
+        if thr.nunique() == 1
+        else f" · rain threshold {thr.min():.2f}–{thr.max():.2f}"
+    )
+st.caption(info)
 
 st.subheader("Model Comparison")
 st.dataframe(comparison_table(summary), width="stretch")
