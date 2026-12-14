@@ -13,6 +13,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import meteo.pipeline as pipeline
+from meteo.locations import Location
 from tests.helpers import synthetic_weather
 
 APP = str(Path(__file__).resolve().parents[1] / "pages" / "model_check.py")
@@ -193,3 +194,14 @@ def test_every_kpi_and_table_column_is_explained_in_vietnamese(offline_app, task
     glossary = at.expander[0].markdown[0].value
     for header in at.dataframe[0].value.columns:
         assert f"**{header}**" in glossary, f"{header} is not explained"
+
+
+def test_model_check_runs_for_a_searched_place_with_daily_data_only(offline_app):
+    hue = Location("Huế", 16.4619, 107.59546, "Việt Nam", "Asia/Bangkok")
+    offline_app.session_state["recent_locations"] = [hue]
+    offline_app.session_state["location"] = hue
+    at = _run_walk_forward(offline_app)
+    assert not at.exception
+    assert _widget(at.selectbox, "Timeframe").options == ["Daily"]
+    assert offline_app.calls[-1] == (hue.key, "1d")
+    assert at.title[0].value.startswith("Huế, Việt Nam")

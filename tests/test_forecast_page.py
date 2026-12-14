@@ -10,6 +10,8 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import meteo.forecast as fc
+import meteo.ui as ui
+from meteo.locations import Location
 from tests.helpers import synthetic_weather
 
 PAGE = str(Path(__file__).resolve().parents[1] / "pages" / "forecast.py")
@@ -66,7 +68,8 @@ def test_forecast_page_shows_today_and_the_next_days(page):
 
 def test_forecast_page_switches_city(page):
     at = page.run()
-    at.get("button_group")[0].set_value("dalat").run()
+    places = at.sidebar.selectbox[0]
+    places.select_index(places.options.index("Da Lat")).run()
     assert not at.exception
     assert page.calls == ["hanoi", "dalat"]
     assert "Da Lat" in _html(at)
@@ -90,3 +93,37 @@ def test_app_opens_on_the_forecast_page_with_model_check_in_the_menu(page):
     at.switch_page("pages/model_check.py").run()
     assert not at.exception
     assert "Load & Run Walk-Forward" in at.info[0].value
+
+
+HUE = Location("Huế", 16.4619, 107.59546, "Thừa Thiên Huế, Việt Nam", "Asia/Bangkok")
+
+
+def test_search_any_place_and_keep_it_across_pages(page, monkeypatch):
+    monkeypatch.setattr(ui, "search_locations", lambda query: [HUE] if "hu" in query.lower() else [])
+    at = page.run()
+    at.sidebar.text_input[0].input("Huế").run()
+    assert at.sidebar.selectbox[1].options == [HUE.label]
+    at.sidebar.button[0].click().run()
+
+    assert not at.exception
+    assert page.calls[-1] == HUE.key
+    assert HUE.label in _html(at)
+    assert at.sidebar.selectbox[0].value == HUE
+    assert HUE.label in at.sidebar.selectbox[0].options
+
+
+def test_search_without_results_or_with_network_error(page, monkeypatch):
+    monkeypatch.setattr(ui, "search_locations", lambda query: [])
+    at = page.run()
+    at.sidebar.text_input[0].input("zzzxqq").run()
+    assert any("Không tìm thấy" in c.value for c in at.sidebar.caption)
+
+    def broken(query):
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr(ui, "search_locations", broken)
+    st.cache_data.clear()
+    at.sidebar.text_input[0].input("Huế").run()
+    assert not at.exception
+    assert "Không tìm được địa điểm" in at.sidebar.error[0].value
+    assert page.calls[-1] == "hanoi", "the forecast keeps showing the current place"

@@ -10,6 +10,7 @@ import streamlit as st
 
 from meteo.forecast import FORECAST_MODEL, live_forecast
 from meteo.pipeline import load_config
+from meteo.ui import location_picker
 
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
 TEMP_COLOR, RAIN_COLOR = "#e8710a", "#1a73e8"
@@ -122,14 +123,7 @@ cfg = load_config()
 st.markdown(CSS, unsafe_allow_html=True)
 st.title("Dự báo thời tiết")
 
-city = st.pills(
-    "Thành phố",
-    list(cfg["cities"]),
-    format_func=lambda k: cfg["cities"][k]["name"],
-    default=next(iter(cfg["cities"])),
-    label_visibility="collapsed",
-)
-city = city or next(iter(cfg["cities"]))
+location, cfg, city = location_picker(cfg)
 
 try:
     with st.spinner("Đang tải dữ liệu mới nhất và huấn luyện mô hình..."):
@@ -143,7 +137,7 @@ upcoming = fc[fc.index >= today]
 first = upcoming.iloc[0] if not upcoming.empty else fc.iloc[-1]
 first_day = upcoming.index[0] if not upcoming.empty else fc.index[-1]
 icon, desc = sky(first["rain_prob"])
-name = cfg["cities"][city]["name"]
+name = location.label
 
 st.markdown(
     f'<div class="wx-hero"><div class="icon">{icon}</div><div>'
