@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from meteo import models, validation
 from meteo.decision import DEFAULT_COST_LOSS_RATIOS, cost_loss_curve, economic_value, expected_expense
 from meteo.features import build_features
 from meteo.labels import make_dataset
@@ -191,3 +192,22 @@ def test_metrics_dual_skills_roc_auc_log_loss_and_cost_loss():
         cost_loss_curve(y, perfect, ratios=[])
     with pytest.raises(ValueError, match="cost_loss_ratio"):
         expected_expense(y, perfect, cost_loss_ratio=1.0)
+
+
+def test_walk_forward_calibration_uses_the_fold_gap_and_tail(monkeypatch):
+    monkeypatch.setattr(models, "RAIN_CALIBRATION", "sigmoid")
+    built = []
+
+    def spy(*args, **kwargs):
+        model = models.make_model(*args, **kwargs)
+        built.append(model)
+        return model
+
+    monkeypatch.setattr(validation, "make_model", spy)
+    df = synthetic_weather(n=400, freq="h")
+    X, y, _ = make_dataset(build_features(df, timeframe="1h"), df, task="rain", horizon=30)
+    run_walk_forward(
+        "linear", "rain", X, y, train_min=250, test_size=50, gap=30, horizon=30, prob_threshold="auto", val_frac=0.3
+    )
+    assert built and all(isinstance(m, models.CalibratedRainClassifier) for m in built)
+    assert {(m.gap, m.val_frac) for m in built} == {(30, 0.3)}
