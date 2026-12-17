@@ -16,10 +16,9 @@ and fails on a GPL / AGPL / LGPL licence (see `.github/workflows/ci.yml`, job *L
 | requests | Apache-2.0 | Open-Meteo / NOAA downloads |
 | PyArrow | Apache-2.0 | Parquet cache |
 | PyYAML | MIT | `config.yaml` |
-| Streamlit | Apache-2.0 | Streamlit app |
-| Plotly (Python) | MIT | charts |
 | FastAPI | MIT | web API |
 | Uvicorn | BSD-3-Clause | web server |
+| threadpoolctl | BSD-3-Clause | one BLAS thread for the live blend |
 | certifi, tqdm (transitive) | MPL-2.0 (tqdm: MPL-2.0 AND MIT) | TLS certificates, progress bars |
 | pytest, pytest-cov, pytest-socket, ruff | MIT | development only |
 | diff-cover | Apache-2.0 | development only |
@@ -39,7 +38,7 @@ Apache-2.0 components keep their `NOTICE` files when redistributed. No dependenc
 
 | Data | Licence / terms | Notes |
 |---|---|---|
-| Open-Meteo APIs (archive, forecast, previous runs, geocoding, air quality) | Data: **CC BY 4.0**; the free API is for **non-commercial** use only | Attribution "Weather data by Open-Meteo.com" with a link is required on every page that shows the data. A commercial deployment needs an Open-Meteo API subscription. |
+| Open-Meteo APIs (archive, forecast, previous runs) | Data: **CC BY 4.0**; the free API is for **non-commercial** use only | Attribution "Weather data by Open-Meteo.com" with a link is required on every page that shows the data. A commercial deployment needs an Open-Meteo API subscription. |
 | ERA5 / ERA5-Land reanalysis (through Open-Meteo) | Copernicus Climate Change Service licence | Attribution to Copernicus / ECMWF required (*to verify* the exact wording) |
 | NWP models through Open-Meteo: ECMWF IFS and AIFS, NOAA GFS and GraphCast-GFS, DWD ICON, JMA GSM, UK Met Office, Canada GEM | Served by Open-Meteo under CC BY 4.0; each national weather service has its own open-data terms | *to verify* per provider before naming a model's output on a public page |
 | NOAA GHCN-Daily station data (#30) | U.S. Government data; some non-U.S. stations carry WMO Resolution 40 restrictions | *to verify* in the GHCN-Daily readme before redistributing station files |
