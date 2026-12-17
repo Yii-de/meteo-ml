@@ -109,5 +109,6 @@ To release (Tech Lead, after all 5 members agree; `v1.0.0` comes after the one-t
 ## Community
 
 - Be kind and constructive: see the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Vietnamese text on GitHub (issues, PRs, reviews) uses "tôi" / "bạn": the team is the same age.
 - Report security problems privately: see [SECURITY.md](SECURITY.md).
 - Use the issue templates for bugs, feature requests and experiments.
