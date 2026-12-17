@@ -1,6 +1,6 @@
 # Licences of code, data and models
 
-The **code** of meteo-ml is released under the [MIT License](../LICENSE). Everything below is used by the project
+The **code** of meteo-ml is released under the [MIT License](https://github.com/Yii-de/meteo-ml/blob/main/LICENSE). Everything below is used by the project
 but keeps its own licence. Rows marked *to verify* must be checked against the upstream terms before the item is
 shown on a public demo or redistributed.
 
