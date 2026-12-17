@@ -38,6 +38,15 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Changed
 
+- The web app is the single UI and shows the results: a Benchmark page (leaderboard by city and lead), a Forecast page
+  (today's run of every model, the live blend with its 80% interval and the ML forecast) and a Model check page with
+  errors by season, the rain reliability diagram and the cost-loss value (#47).
+
+### Removed
+
+- The Streamlit app, the weather-website extras (current conditions, hourly strip, air quality, UV, sunrise), the
+  search for any place and the per-place trust panel; the web app covers the four configured cities (#47).
+
 - Climatology baseline averages a ±15 day circular window; LightGBM for rain uses shallower trees (#27).
 - Module ownership and shared-file rules in `CONTRIBUTING.md` (#11).
 
