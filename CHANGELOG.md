@@ -35,6 +35,9 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Infrastructure
 
+- Open-source standards: code of conduct, security policy, issue templates, changelog and release workflow, licence
+  table with a CI licence check, MkDocs documentation site, Dependabot, pre-commit, CodeQL, citation metadata and a
+  95% coverage gate (#41).
 - CI with offline tests (`pytest-socket`), Python 3.11–3.13, coverage gates on all code and on changed lines,
   and repository hygiene checks (#14).
 
