@@ -85,6 +85,29 @@ def test_walk_forward_blend_beats_the_raw_models(setup):
     assert np.isnan(scores.loc["good", "cover80"]) and scores.loc["good", "crps"] == scores.loc["good", "mae"]
     assert scores.loc["blend", "bss_vs_clim"] > 0
     assert scores.loc["climatology", "bss_vs_clim"] == pytest.approx(0.0)
+    assert scores.loc["nwp_mean", "crps_skill"] == pytest.approx(0.0) and scores.loc["nwp_mean", "bss"] == 0.0
+    assert scores.loc["blend", "crps_skill"] > 0.5
+    assert scores.loc["climatology", "crps_skill"] < 0 < scores.loc["blend", "bss"]
+
+
+def test_skill_against_the_reference_uses_the_same_days():
+    idx = pd.date_range("2024-01-01", periods=4, tz="UTC")
+    preds = pd.DataFrame(
+        {
+            "obs_temp": [20.0, 20.0, 20.0, 20.0],
+            "nwp_mean_temp": [21.0, 21.0, 23.0, 23.0],
+            "late_temp": [np.nan, np.nan, 21.0, 21.0],
+            "obs_rain": [0, 1, 0, 1],
+            "nwp_mean_rain": [0.5, 0.5, 0.5, 0.5],
+            "late_rain": [np.nan, np.nan, 0.0, 1.0],
+        },
+        index=idx,
+    )
+    s = bl.score(preds, ["late", "nwp_mean"])
+    # On the two days "late" exists the reference errs by 3 degrees, so the skill is 1 - 1/3, not 1 - 1/2.
+    assert s.loc["late", "crps_skill"] == pytest.approx(2 / 3)
+    assert s.loc["late", "bss"] == pytest.approx(1.0) and s.loc["late", "n"] == 2
+    assert np.isnan(s.loc["late", "bss_vs_clim"])
 
 
 def test_walk_forward_blend_does_not_look_ahead(setup):

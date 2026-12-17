@@ -12,8 +12,9 @@ For each city and lead time `h` (days), every source forecasts the ERA5 daily va
   - rain (`precip > rain_threshold_mm`): logistic regression on the models' rain amounts, the share of models
     that forecast rain, persistence and the climatological rain frequency.
 
-Scores: temperature MAE, RMSE, bias and CRPS (equal to the absolute error for a single-valued forecast), and the
-share of days inside the blend's 80% interval; rain Brier score and Brier skill vs climatology.
+Scores lead with skill against the raw multi-model mean (`nwp_mean`), the forecast a user can already get for
+free: temperature CRPS (equal to the absolute error for a single-valued forecast) and rain Brier score. MAE, RMSE,
+bias, the share of days inside the blend's 80% interval and Brier skill vs Climatology follow.
 
 Only the Design period (`< holdout_start`) is used unless `include_holdout=True` (the one-off holdout run).
 
@@ -222,27 +223,48 @@ def walk_forward_blend(
 # Scores
 
 
-def score(preds: pd.DataFrame, sources: list[str]) -> pd.DataFrame:
-    """Scores of every source on the days where that source has a forecast; `n` is that number of days."""
+def _crps(preds: pd.DataFrame, src: str) -> pd.Series:
+    """Per-day CRPS of a source (its absolute error unless it is the probabilistic blend)."""
+    t = preds[[f"{src}_temp", "obs_temp"]].dropna()
+    if src == "blend":
+        sig = preds.loc[t.index, "blend_sigma"].to_numpy()
+        values = crps_gaussian(t["obs_temp"].to_numpy(), t["blend_temp"].to_numpy(), sig)
+        return pd.Series(values, index=t.index)
+    return (t[f"{src}_temp"] - t["obs_temp"]).abs()
+
+
+def _brier(preds: pd.DataFrame, src: str) -> pd.Series:
+    r = preds[[f"{src}_rain", "obs_rain"]].dropna()
+    return (r[f"{src}_rain"] - r["obs_rain"]) ** 2
+
+
+def score(preds: pd.DataFrame, sources: list[str], reference: str = "nwp_mean") -> pd.DataFrame:
+    """Scores of every source on the days where that source has a forecast; `n` is that number of days.
+
+    The headline columns compare each source with `reference` (the raw multi-model mean) **on the same days**:
+    `crps_skill` = 1 - CRPS / CRPS_reference for temperature, `bss` = 1 - Brier / Brier_reference for rain.
+    `bss_vs_clim` keeps the contract's comparison with Climatology.
+    """
+    ref_crps, ref_brier = _crps(preds, reference), _brier(preds, reference)
     out = []
-    clim_brier = None
     for src in sources:
         rec = {"source": src}
         t = preds[[f"{src}_temp", "obs_temp"]].dropna()
         err = t[f"{src}_temp"] - t["obs_temp"]
+        crps, brier = _crps(preds, src), _brier(preds, src)
         rec["n"] = len(t)
+        rec["crps_skill"] = 1 - crps.mean() / ref_crps.reindex(crps.index).mean()
+        rec["bss"] = 1 - brier.mean() / ref_brier.reindex(brier.index).mean() if len(brier) else np.nan
         rec["mae"] = err.abs().mean()
         rec["rmse"] = float(np.sqrt((err**2).mean()))
         rec["bias"] = err.mean()
-        if src == "blend":
-            sig = preds.loc[t.index, "blend_sigma"].to_numpy()
-            rec["crps"] = crps_gaussian(t["obs_temp"].to_numpy(), t["blend_temp"].to_numpy(), sig).mean()
-            rec["cover80"] = float((err.abs().to_numpy() <= Z80 * sig).mean())
-        else:
-            rec["crps"] = rec["mae"]
-            rec["cover80"] = np.nan
-        r = preds[[f"{src}_rain", "obs_rain"]].dropna()
-        rec["brier"] = float(((r[f"{src}_rain"] - r["obs_rain"]) ** 2).mean()) if len(r) else np.nan
+        rec["crps"] = crps.mean()
+        rec["cover80"] = (
+            float((err.abs().to_numpy() <= Z80 * preds.loc[t.index, "blend_sigma"].to_numpy()).mean())
+            if src == "blend"
+            else np.nan
+        )
+        rec["brier"] = brier.mean() if len(brier) else np.nan
         out.append(rec)
     df = pd.DataFrame(out).set_index("source")
     clim_brier = df.loc["climatology", "brier"] if "climatology" in df.index else None
@@ -277,7 +299,7 @@ def run(
     nwp = {m: load_nwp_runs(city, m, cfg) for m in models}
     table = source_table(weather, nwp, horizon)
     preds = walk_forward_blend(table, weather, models, horizon, rain_threshold_mm=float(cfg["rain_threshold_mm"]))
-    return preds, score(preds, [*BASELINES, *models, "nwp_mean", "blend"])
+    return preds, score(preds, ["blend", "nwp_mean", *models, *BASELINES])
 
 
 def main() -> None:  # pragma: no cover - thin CLI wrapper
