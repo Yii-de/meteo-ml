@@ -251,3 +251,39 @@ def test_blend_settings_fall_back_to_config_only_when_unset():
     assert bl.blend_settings(cfg) == (400, 180)
     assert bl.blend_settings(cfg, train_min=200, window=0) == (200, 0)  # 0 is a value, not "unset"
     assert bl.blend_settings({}) == (365, None)
+
+
+def _live(weather, nwp, today, shift=0.0):
+    """Today's runs: every model forecasts the last observation + N degrees for `today + N`, optionally shifted."""
+    out = {}
+    for name in nwp:
+        live = pd.DataFrame(index=pd.DatetimeIndex([today + pd.Timedelta(days=n) for n in (1, 2)], name="time"))
+        for n in (1, 2):
+            target = today + pd.Timedelta(days=n)
+            live[f"temp_d{n}"] = np.where(live.index == target, weather["temp"].iloc[-1] + shift + n, np.nan)
+            live[f"precip_d{n}"] = np.where(live.index == target, 2.0, np.nan)
+        out[name] = live
+    return out
+
+
+def test_live_blend_gives_a_calibrated_interval_for_each_lead(setup):
+    weather, nwp = setup
+    today = weather.index[-1] + pd.Timedelta(days=1)
+    out = bl.live_blend(weather, nwp, _live(weather, nwp, today), today=today, window=120, lead_days=(1, 2))
+    assert list(out.index) == [today + pd.Timedelta(days=1), today + pd.Timedelta(days=2)]
+    assert (out["blend_lo80"] < out["blend_temp"]).all() and (out["blend_temp"] < out["blend_hi80"]).all()
+    assert out["blend_rain"].between(0, 1).all()
+    assert (out["spread_factor"] > 0).all() and out.attrs["last_obs"] == weather.index[-1]
+    assert out.loc[out.index[0], "good_temp"] == pytest.approx(weather["temp"].iloc[-1] + 1)
+    # The "good" model runs 2 degrees warm in the archive; the blend learns to correct that.
+    assert out["blend_temp"].iloc[0] < out["nwp_mean_temp"].iloc[0]
+
+
+def test_live_blend_follows_todays_runs_and_survives_missing_ones(setup):
+    weather, nwp = setup
+    today = weather.index[-1] + pd.Timedelta(days=1)
+    base = bl.live_blend(weather, nwp, _live(weather, nwp, today), today=today, window=120, lead_days=(1,))
+    warm = bl.live_blend(weather, nwp, _live(weather, nwp, today, shift=3.0), today=today, window=120, lead_days=(1,))
+    assert warm["blend_temp"].iloc[0] > base["blend_temp"].iloc[0] + 1
+    none = bl.live_blend(weather, nwp, {}, today=today, window=120, lead_days=(1,))
+    assert np.isnan(none["blend_temp"].iloc[0]) and np.isnan(none["nwp_mean_temp"].iloc[0])
