@@ -28,6 +28,7 @@ dependencies = [
     "uvicorn",
     "pyarrow",
     "pyyaml",
+    "threadpoolctl",  # one BLAS thread for the web app's live blend (tiny matrices)
 ]
 
 [project.urls]
