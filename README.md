@@ -68,6 +68,11 @@ The blend ranks first in all 20 city × lead cells, and its 80% interval holds 7
 preliminary: archived forecasts by lead time start in 2021–2025, so the multi-model Design period is short until the
 holdout decision in [#29](https://github.com/Yii-de/meteo-ml/issues/29).
 
+**ERA5 vs GHCN-Daily station check (Design 2016–2024, `TAVG`):** Hanoi Noi Bai (`VMM00048820`, n=3,274): MAE 1.17 °C,
+bias −0.83 °C, $r=0.98$; Da Nang (`VMM00048855`, n=3,275): MAE 0.92 °C, bias −0.64 °C, $r=0.96$; Ho Chi Minh City
+Tan Son Hoa (`VM000048900`, n=3,274): MAE 1.16 °C, bias −1.13 °C, $r=0.87$ (see
+[methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/)).
+
 ## Installation
 
 Requirements: Python 3.11–3.13 and Git. No API key is needed; data comes from the free Open-Meteo APIs.
