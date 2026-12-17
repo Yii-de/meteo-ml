@@ -299,6 +299,75 @@ def walk_forward_blend(
     return pd.concat(rows)
 
 
+def live_blend(
+    weather: pd.DataFrame,
+    archive: Mapping[str, pd.DataFrame],
+    live: Mapping[str, pd.DataFrame],
+    *,
+    today: pd.Timestamp,
+    rain_threshold_mm: float = 1.0,
+    window: int = 180,
+    ensemble: list[str] | None = None,
+    lead_days: tuple[int, ...] = (1, 2, 3, 4, 5),
+) -> pd.DataFrame:
+    """Blend today's runs into a forecast for `today + N`, one row per lead `N`.
+
+    `weather` holds observations up to the last closed day, `archive` the archived forecasts by lead (training),
+    `live` today's runs in the same layout (`nwp_archive.fetch_live_forecasts`). For each lead the blend is fitted
+    on the last `window` days with an observation, and its spread is stretched by `spread_factor` of a short
+    walk-forward over the most recent days. This issues a live forecast only: it trains on every published day
+    (holdout included), while every score of the project comes from the Design period. Persistence is the last
+    closed day, one day older than in training because today has not closed yet.
+    """
+    threshold = rain_threshold_mm
+    today = pd.Timestamp(today).normalize()
+    last_obs = weather.index[-1]
+    models = list(archive)
+    ensemble = models if ensemble is None else ensemble
+    rows = []
+    for h in lead_days:
+        target = today + pd.Timedelta(days=h)
+        rec = {"time": target, "horizon": h}
+        for m in models:
+            frame = live.get(m)
+            rec[f"{m}_temp"] = np.nan if frame is None else frame[f"temp_d{h}"].get(target, np.nan)
+            rec[f"{m}_precip"] = np.nan if frame is None else frame[f"precip_d{h}"].get(target, np.nan)
+        members = [m for m in ensemble if pd.notna(rec.get(f"{m}_temp"))]
+        rec["nwp_mean_temp"] = float(np.mean([rec[f"{m}_temp"] for m in members])) if members else np.nan
+        wet = [rec[f"{m}_precip"] > threshold for m in members if pd.notna(rec[f"{m}_precip"])]
+        rec["nwp_mean_rain"] = float(np.mean(wet)) if wet else np.nan
+        table = source_table(weather, archive, h)
+        fit = fit_blend(table.iloc[-window:], weather, models, today, threshold) if len(table) else None
+        point = pd.DataFrame([rec]).set_index("time")
+        point["persistence_temp"] = weather["temp"].iloc[-1]
+        point["persistence_precip"] = weather["precip"].iloc[-1]
+        if fit is None or usable_rows(fit, point).empty:
+            rec.update(blend_temp=np.nan, blend_sigma=np.nan, blend_rain=np.nan, spread_factor=np.nan)
+            rows.append(rec)
+            continue
+        mu, sigma, rain = predict_blend(fit, point)
+        # Recent out-of-sample errors, from a walk-forward over just enough days to fill the recalibration window.
+        tail = table.iloc[-(window + RECAL_DAYS + h) :]
+        recent = walk_forward_blend(
+            tail, weather, models, h, rain_threshold_mm=threshold, train_min=window, window=window, recalibrate=False
+        )
+        z = (recent["obs_temp"] - recent["blend_temp"]) / recent["blend_sigma"] if len(recent) else pd.Series()
+        factor = spread_factor(z, last_obs)
+        rec.update(
+            blend_temp=float(mu[0]),
+            blend_sigma=float(sigma[0] * factor),
+            blend_rain=float(rain[0]),
+            spread_factor=factor,
+            models_used=",".join(fit.models),
+        )
+        rows.append(rec)
+    out = pd.DataFrame(rows).set_index("time")
+    out["blend_lo80"] = out["blend_temp"] - Z80 * out["blend_sigma"]
+    out["blend_hi80"] = out["blend_temp"] + Z80 * out["blend_sigma"]
+    out.attrs["last_obs"] = last_obs
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Scores
 
