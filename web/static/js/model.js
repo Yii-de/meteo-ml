@@ -215,35 +215,39 @@ function drawSeries(d) {
   const span = d.tf === "1d" ? 365 : 60;
   const start = new Date(Date.parse(end) - span * 86400000).toISOString();
   const name = NAME[d.model];
-  let data;
-  if (d.task === "rain") {
-    const rainy = p.time.filter((_, i) => p.y_true[i] === 1);
-    data = [
-      { x: p.time, y: p.proba, name: `Xác suất mưa (${name})`, type, mode: "lines", line: { color: color(d.model), width: 1.5 },
-        hovertemplate: "%{y:.0%}" },
-      { x: rainy, y: rainy.map(() => 1.02), name: "Có mưa thật", type, mode: "markers",
-        marker: { color: css("--ink-2"), size: 6, symbol: "line-ns-open", line: { width: 1.5, color: css("--ink-2") } }, hoverinfo: "skip" },
-    ];
-    if (p.threshold) {
-      data.push({ x: p.time, y: p.threshold, name: "Ngưỡng", type, mode: "lines", line: { color: css("--muted"), width: 1 }, hoverinfo: "skip" });
-    }
-    $("legend-series").innerHTML = legend([[`Xác suất mưa (${name})`, color(d.model)], ["Có mưa thật", css("--ink-2"), "dot"], ["Ngưỡng báo mưa", css("--muted")]]);
-  } else {
-    data = [
-      { x: p.time, y: p.y_true, name: "Thực tế", type, mode: "lines", line: { color: css("--ink-2"), width: 1.5 }, hovertemplate: "%{y:.1f} °C" },
-      { x: p.time, y: p.y_pred, name: `Dự báo (${name})`, type, mode: "lines", line: { color: color(d.model), width: 1.5 },
-        hovertemplate: "%{y:.1f} °C" },
-    ];
-    $("legend-series").innerHTML = legend([["Thực tế (ERA5)", css("--ink-2")], [`Dự báo (${name})`, color(d.model)]]);
-  }
+  // Colors come from CSS tokens, so the traces and the legend are rebuilt inside `build` when the theme changes.
   plot($("chart-series"), () => ({
-    data,
+    data: d.task === "rain" ? rainSeries(d, p, type, name) : tempSeries(d, p, type, name),
     layout: baseLayout({
       height: 380,
       xaxis: { range: [start, end], rangeslider: { visible: true, thickness: 0.08, bgcolor: css("--surface-2") } },
       yaxis: d.task === "rain" ? { range: [-0.02, 1.06], tickformat: ".0%" } : { ticksuffix: "°" },
     }),
   }));
+}
+
+function rainSeries(d, p, type, name) {
+  const rainy = p.time.filter((_, i) => p.y_true[i] === 1);
+  const data = [
+    { x: p.time, y: p.proba, name: `Xác suất mưa (${name})`, type, mode: "lines", line: { color: color(d.model), width: 1.5 },
+      hovertemplate: "%{y:.0%}" },
+    { x: rainy, y: rainy.map(() => 1.02), name: "Có mưa thật", type, mode: "markers",
+      marker: { color: css("--ink-2"), size: 6, symbol: "line-ns-open", line: { width: 1.5, color: css("--ink-2") } }, hoverinfo: "skip" },
+  ];
+  if (p.threshold) {
+    data.push({ x: p.time, y: p.threshold, name: "Ngưỡng", type, mode: "lines", line: { color: css("--muted"), width: 1 }, hoverinfo: "skip" });
+  }
+  $("legend-series").innerHTML = legend([[`Xác suất mưa (${name})`, color(d.model)], ["Có mưa thật", css("--ink-2"), "dot"], ["Ngưỡng báo mưa", css("--muted")]]);
+  return data;
+}
+
+function tempSeries(d, p, type, name) {
+  $("legend-series").innerHTML = legend([["Thực tế (ERA5)", css("--ink-2")], [`Dự báo (${name})`, color(d.model)]]);
+  return [
+    { x: p.time, y: p.y_true, name: "Thực tế", type, mode: "lines", line: { color: css("--ink-2"), width: 1.5 }, hovertemplate: "%{y:.1f} °C" },
+    { x: p.time, y: p.y_pred, name: `Dự báo (${name})`, type, mode: "lines", line: { color: color(d.model), width: 1.5 },
+      hovertemplate: "%{y:.1f} °C" },
+  ];
 }
 
 function drawFolds(d, rows) {
