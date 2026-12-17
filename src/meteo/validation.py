@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from meteo.metrics import critical_success_index
-from meteo.models import feature_importance, make_model
+from meteo.models import CalibratedRainClassifier, feature_importance, make_model
 
 _DEFAULT_THRESHOLD_GRID = np.round(np.linspace(0.05, 0.95, 19), 4)
 
@@ -117,6 +117,17 @@ class WalkForwardResult:
     importance: pd.Series | None = field(default=None)
 
 
+def _make_fold_model(model_name: str, task: str, rain_threshold_mm: float, gap: int, val_frac: float):
+    """`make_model`, with any tail calibration using the fold's own embargo and tail size.
+
+    Keeps calibration on the same tail as threshold tuning, and its embargo >= horizon.
+    """
+    model = make_model(model_name, task=task, rain_threshold_mm=rain_threshold_mm)
+    if isinstance(model, CalibratedRainClassifier):
+        model.set_params(gap=gap, val_frac=val_frac)
+    return model
+
+
 def _resolve_fold_threshold(
     model_name: str,
     X_tr: pd.DataFrame,
@@ -133,7 +144,8 @@ def _resolve_fold_threshold(
     y_fit = y_tr.iloc[fit_idx]
     if y_fit.nunique() < 2:
         return 0.5
-    tail_model = make_model(model_name, task="rain", rain_threshold_mm=rain_threshold_mm).fit(X_tr.iloc[fit_idx], y_fit)
+    tail_model = _make_fold_model(model_name, "rain", rain_threshold_mm, gap, val_frac)
+    tail_model.fit(X_tr.iloc[fit_idx], y_fit)
     val_proba = tail_model.predict_proba(X_tr.iloc[val_idx])[:, 1]
     return select_prob_threshold(y_tr.iloc[val_idx], val_proba, metric=threshold_metric)
 
@@ -175,7 +187,7 @@ def run_walk_forward(
                 model_name, X_tr, y_tr, prob_threshold, rain_threshold_mm, gap, val_frac, threshold_metric
             )
 
-        model = make_model(model_name, task=task, rain_threshold_mm=rain_threshold_mm).fit(X_tr, y_tr)
+        model = _make_fold_model(model_name, task, rain_threshold_mm, gap, val_frac).fit(X_tr, y_tr)
         if task == "rain":
             assert fold_thr is not None
             proba = model.predict_proba(X_te)[:, 1]
