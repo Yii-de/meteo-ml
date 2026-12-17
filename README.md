@@ -46,7 +46,8 @@ forecast.
   that nothing changes.
 - **Honest evaluation**: walk-forward validation with an embargo, one holdout scored once, and every model compared
   with Persistence and Climatology.
-- **Apps** (Streamlit, two pages sharing the selected place; any place can be searched):
+- **Apps**: a web app (FastAPI + HTML/JS, JSON API documented at `/api/docs`) and a Streamlit version, each with two
+  pages sharing the selected place (any place can be searched):
   - **Forecast**, like a weather website: current conditions, the next 24 hours, the 7-day outlook and air quality
     from Open-Meteo, plus this project's ML forecast for the next 3 days with its error at each horizon;
   - **Model verification**: walk-forward results of every model on the Design period, per-fold metrics and feature
@@ -95,7 +96,9 @@ python -m meteo.pipeline --city hanoi --tf 1d --task rain
 python -m meteo.pipeline --all
 
 # Apps
-streamlit run app.py                                    # http://localhost:8501
+uvicorn meteo.api:app --reload                          # web app at http://127.0.0.1:8000
+streamlit run app.py                                    # Streamlit version at http://localhost:8501
+docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 
 # Benchmark and blend (after PR #40)
 python -m meteo.nwp_archive --all                       # archived NWP / AI forecasts by lead time
@@ -126,7 +129,8 @@ Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology
 
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
-               locations · nwp · ui
+               locations · nwp · ui · api · dashboard
+web/           web app front end (HTML/CSS/JS, Plotly.js) served by meteo.api (FastAPI); Dockerfile to run it
 app.py         Streamlit entry point (navigation)
 pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis

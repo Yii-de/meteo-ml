@@ -104,6 +104,7 @@ def _fake_result(rain_probs=(0.8, 0.4, 0.1)):
         },
         index=days,
     )
+    forecast.attrs["issued_from"] = weather.index[-1]
     return weather, forecast, weather.index[-6]
 
 

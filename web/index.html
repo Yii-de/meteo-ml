@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dự báo thời tiết · Meteo ML</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌤️</text></svg>">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" defer></script>
+  <script type="module" src="/static/js/forecast.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">🌤️ Meteo ML</a>
+      <nav class="nav"><a href="/">Dự báo</a><a href="/model">Kiểm chứng mô hình</a></nav>
+      <div class="search">
+        <input id="search" type="search" placeholder="Tìm địa điểm: Huế, Sa Pa, Tokyo…" autocomplete="off" aria-label="Tìm địa điểm">
+        <ul id="results" class="results" role="listbox" hidden></ul>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="places" class="places"></div>
+
+    <section id="now"><div class="skeleton hero-sk"></div></section>
+
+    <section class="card">
+      <div class="card-head"><h2>Theo giờ</h2><span class="muted small" id="tz"></span></div>
+      <div id="hours"><div class="skeleton" style="min-height:110px"></div></div>
+      <div class="grid-2" style="margin-top:1rem">
+        <div><div class="muted small">Nhiệt độ 48 giờ tới (°C)</div><div id="chart-hour-temp" class="chart"></div></div>
+        <div><div class="muted small">Khả năng mưa 48 giờ tới (%)</div><div id="chart-hour-rain" class="chart"></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>7 ngày tới</h2></div>
+      <div id="week" class="week"><div class="skeleton"></div></div>
+    </section>
+
+    <section class="card" id="ml">
+      <div class="card-head">
+        <h2>Dự báo của mô hình ML <span class="badge">thử nghiệm</span></h2>
+        <a href="/model" class="small">Kiểm chứng chi tiết →</a>
+      </div>
+      <p class="muted small" id="ml-intro" style="margin:0 0 1rem">
+        Mô hình của dự án chỉ học từ lịch sử thời tiết của chính địa điểm này.
+      </p>
+      <div id="ml-body"><div class="notice"><span class="spinner"></span>Đang tải dữ liệu và huấn luyện mô hình… (lần đầu ở địa điểm mới mất khoảng 20–40 giây)</div></div>
+    </section>
+  </main>
+
+  <footer>
+    Dữ liệu: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (ERA5, dự báo số NWP, chất lượng không khí), chỉ dùng phi thương mại.
+    Phần “Bây giờ”, “Theo giờ” và “7 ngày tới” là dự báo số của Open-Meteo; phần “Dự báo của mô hình ML” là mô hình thử nghiệm của dự án.
+    Không dùng cho mục đích an toàn.
+  </footer>
+</body>
+</html>
