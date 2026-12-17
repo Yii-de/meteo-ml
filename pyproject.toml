@@ -42,6 +42,8 @@ Changelog = "https://github.com/Yii-de/meteo-ml/blob/main/CHANGELOG.md"
 dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6", "httpx"]
 notebook = ["jupyter", "matplotlib", "tabulate"]
 docs = ["mkdocs-material", "mkdocstrings[python]", "mkdocs-static-i18n"]
+# Zero-shot time-series foundation model for meteo.foundation (CPU is enough; PyTorch is large).
+foundation = ["torch", "chronos-forecasting"]
 
 [build-system]
 requires = ["setuptools>=77"]

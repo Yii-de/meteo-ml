@@ -84,7 +84,7 @@ pytest                                                 # test offline, không g�
 | `dev` | pytest, ruff, diff-cover | test và lint |
 | `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
 | `docs` | MkDocs Material, mkdocstrings, i18n | trang tài liệu: `mkdocs serve` |
-| `foundation` | PyTorch, chronos-forecasting | nguồn Chronos-Bolt (CPU là đủ; sau PR #40) |
+| `foundation` | PyTorch, chronos-forecasting | nguồn Chronos-Bolt (CPU là đủ) |
 
 ## Sử dụng
 
@@ -99,7 +99,7 @@ uvicorn meteo.api:app --reload                          # web app tại http://1
 streamlit run app.py                                    # bản Streamlit tại http://localhost:8501
 docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 
-# Benchmark và bộ trộn (sau PR #40)
+# Benchmark và bộ trộn
 python -m meteo.nwp_archive --all                       # dự báo NWP / AI lưu trữ theo lead
 python -m meteo.blend --all --foundation                # bảng xếp hạng -> results/blend_leaderboard_design.csv
 ```
@@ -119,7 +119,7 @@ hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cử
 | Đánh giá | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill score · Brier, PR-AUC, CSI · giá trị kinh tế cost-loss |
 | Dự báo live | `meteo.forecast` | mô hình học lại trên mọi ngày ERA5 đã công bố; ERA5 trễ ~5 ngày nên các ngày gần nhất lấy từ Open-Meteo forecast API, đã trừ độ lệch so với ERA5 (#23) |
 | Địa điểm và NWP | `meteo.locations`, `meteo.nwp` | mọi địa điểm qua geocoding của Open-Meteo; NWP hiện tại, theo giờ, theo ngày và chất lượng không khí cho trang dự báo |
-| Benchmark và bộ trộn | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | dự báo lưu trữ theo lead, Chronos-Bolt zero-shot, bộ trộn EMOS (PR #40) |
+| Benchmark và bộ trộn | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | dự báo lưu trữ theo lead, Chronos-Bolt zero-shot, bộ trộn EMOS |
 
 Đọc [phương pháp](https://yii-de.github.io/meteo-ml/vi/explanation/methodology/) để biết luật đánh giá, và
 [khái niệm cho người mới](docs/explanation/concepts.vi.md) để có phần giới thiệu bằng lời thường.

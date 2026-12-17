@@ -32,8 +32,6 @@ Chạy walk-forward mọi mô hình trên giai đoạn Design; in bảng tổng 
 
 ## Lệnh của benchmark
 
-Có sau khi [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40) được merge.
-
 ### `python -m meteo.nwp_archive`
 
 | Tùy chọn | Ý nghĩa |

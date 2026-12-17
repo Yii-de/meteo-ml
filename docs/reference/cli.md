@@ -32,8 +32,6 @@ Walk-forward run of every model on the Design period; prints the summary table a
 
 ## Benchmark commands
 
-Available once [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40) is merged.
-
 ### `python -m meteo.nwp_archive`
 
 | Option | Meaning |

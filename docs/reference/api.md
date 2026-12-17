@@ -19,3 +19,9 @@ Generated from the docstrings of the package `meteo`.
 ::: meteo.pipeline
 
 ::: meteo.forecast
+
+::: meteo.nwp_archive
+
+::: meteo.foundation
+
+::: meteo.blend
