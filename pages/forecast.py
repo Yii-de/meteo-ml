@@ -83,6 +83,16 @@ def day_name(day: pd.Timestamp, today: pd.Timestamp) -> str:
     return {-1: "Hôm qua", 0: "Hôm nay", 1: "Ngày mai"}.get(offset, WEEKDAYS[day.day_of_week])
 
 
+def _num(value, unit: str = "", prefix: str = "") -> str:
+    """A rounded number with its unit, or a dash when the value is missing."""
+    return "–" if value is None or pd.isna(value) else f"{prefix}{value:.0f}{unit}"
+
+
+def _clock(ts) -> str:
+    """HH:MM, or a dash when there is no time (e.g. no sunrise in polar night)."""
+    return "–" if ts is None or pd.isna(ts) else f"{ts:%H:%M}"
+
+
 def day_card(
     day: pd.Timestamp,
     today: pd.Timestamp,
@@ -95,7 +105,8 @@ def day_card(
     accuracy = f'<div class="acc">sai số thường gặp ±{mae:.1f}°C</div>' if mae is not None else ""
     nwp_line = ""
     if nwp is not None and pd.notna(nwp["temp"]):
-        nwp_line = f'<div class="nwp">Open-Meteo: {nwp["temp"]:.0f}°C · {nwp["precip"]:.1f} mm</div>'
+        rain = f" · {nwp['precip']:.1f} mm" if pd.notna(nwp["precip"]) else ""
+        nwp_line = f'<div class="nwp">Open-Meteo: {nwp["temp"]:.0f}°C{rain}</div>'
     return (
         f'<div class="wx-day"><div class="name">{day_name(day, today)}</div>'
         f'<div class="date">{day:%d/%m}</div><div class="icon" title="{html.escape(desc)}">{icon}</div>'
@@ -298,26 +309,34 @@ if details is not None:
     st.markdown(current_hero(place, now, today_row), unsafe_allow_html=True)
 
     c = st.columns(6)
-    c[0].metric("Độ ẩm", f"{now['relative_humidity_2m']:.0f}%")
+    c[0].metric("Độ ẩm", _num(now["relative_humidity_2m"], "%"))
+    wind_dir, uv = wind_direction(now["wind_direction_10m"]), uv_level(now["uv_index"])
     c[1].metric(
         "Gió",
-        f"{now['wind_speed_10m']:.0f} km/h",
-        help=f"Hướng {wind_direction(now['wind_direction_10m'])}, giật tới {now['wind_gusts_10m']:.0f} km/h",
+        _num(now["wind_speed_10m"], " km/h"),
+        help=" · ".join(
+            part
+            for part in (wind_dir and f"Hướng {wind_dir}", _num(now["wind_gusts_10m"], " km/h", "giật tới "))
+            if part and part != "–"
+        )
+        or None,
     )
-    c[2].metric("Chỉ số UV", f"{now['uv_index']:.0f} · {uv_level(now['uv_index'])}")
-    c[3].metric("Áp suất", f"{now['surface_pressure']:.0f} hPa")
-    c[4].metric("Mặt trời mọc", f"{today_row['sunrise']:%H:%M}")
-    c[5].metric("Mặt trời lặn", f"{today_row['sunset']:%H:%M}")
+    c[2].metric("Chỉ số UV", _num(now["uv_index"]) + (f" · {uv}" if uv else ""))
+    c[3].metric("Áp suất", _num(now["surface_pressure"], " hPa"))
+    c[4].metric("Mặt trời mọc", _clock(today_row["sunrise"]))
+    c[5].metric("Mặt trời lặn", _clock(today_row["sunset"]))
     try:
         air = cached_air_quality(location.lat, location.lon)
-        level, color = aqi_level(air["us_aqi"])
+    except Exception:  # air quality is optional
+        air = None
+    aqi = None if air is None else aqi_level(air.get("us_aqi"))
+    if aqi is not None:  # without an AQI value, show nothing rather than a wrong category
+        level, color = aqi
         st.markdown(
             f'Chất lượng không khí: <span class="wx-badge" style="background:{color}">AQI {air["us_aqi"]:.0f} · '
-            f"{level}</span> &nbsp; PM2.5 {air['pm2_5']:.0f} µg/m³ · PM10 {air['pm10']:.0f} µg/m³",
+            f"{level}</span> &nbsp; PM2.5 {_num(air.get('pm2_5'), ' µg/m³')} · PM10 {_num(air.get('pm10'), ' µg/m³')}",
             unsafe_allow_html=True,
         )
-    except Exception:  # air quality is optional
-        pass
 
     st.subheader("Theo giờ")
     st.markdown(hour_strip(details.hourly, now["time"]), unsafe_allow_html=True)
