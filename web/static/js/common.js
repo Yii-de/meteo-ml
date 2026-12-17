@@ -93,6 +93,7 @@ export function initSearch() {
   let items = [];
   let active = -1;
   let timer;
+  let token = 0; // ignore search responses for text the user already changed
 
   const close = () => {
     list.hidden = true;
@@ -120,17 +121,22 @@ export function initSearch() {
 
   input.addEventListener("input", () => {
     clearTimeout(timer);
+    const mine = ++token;
     const q = input.value.trim();
     if (q.length < 2) return close();
     timer = setTimeout(async () => {
+      let found;
       try {
-        items = await api("/api/places/search", { q });
+        found = await api("/api/places/search", { q });
       } catch (err) {
+        if (mine !== token) return;
         items = [];
         list.innerHTML = `<li class="muted">${esc(err.message)}</li>`;
         list.hidden = false;
         return;
       }
+      if (mine !== token) return;
+      items = found;
       active = items.length ? 0 : -1;
       render();
     }, 250);
