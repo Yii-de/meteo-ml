@@ -1,4 +1,4 @@
-// Shared helpers for the Meteo ML pages: API calls, the selected place, the search box and chart theming.
+// Shared helpers for the Meteo ML pages: API calls, formatting, the selected city and chart theming.
 
 export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -6,23 +6,22 @@ export const esc = (s) =>
 export const fmt = {
   num: (v, d = 1) => (v == null ? "–" : Number(v).toLocaleString("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d })),
   pct: (v, d = 0) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`),
+  signed: (v, d = 2) => (v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}`),
   signedPct: (v) => (v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(0)}%`),
   temp: (v) => (v == null ? "–" : `${Math.round(v)}°`),
 };
 
 const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 
-// Dates from the API are ISO strings; local NWP times have no offset, ML dates are UTC days.
+// Dates from the API are ISO strings of UTC days.
 export function dayLabel(iso, todayIso) {
   const d = iso.slice(0, 10);
   const diff = Math.round((Date.parse(d) - Date.parse(todayIso.slice(0, 10))) / 86400000);
   if (diff === 0) return "Hôm nay";
   if (diff === 1) return "Ngày mai";
-  if (diff === -1) return "Hôm qua";
   return WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()];
 }
 export const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-export const hhmm = (iso) => (iso ? iso.slice(11, 16) : "–");
 
 export async function api(path, params = {}) {
   const url = new URL(path, location.origin);
@@ -33,135 +32,57 @@ export async function api(path, params = {}) {
   return body;
 }
 
-// ---- Selected place: shared by both pages through localStorage ------------------------------------------------
+// ---- Selected city: one of config.yaml, shared by every page through localStorage -------------------------------
 
-const PLACE_KEY = "meteo.place";
-const RECENT_KEY = "meteo.recent";
-
-export function getPlace() {
-  try {
-    return JSON.parse(localStorage.getItem(PLACE_KEY)) || null;
-  } catch {
-    return null;
-  }
+const CITY_KEY = "meteo.city";
+let citiesCache = null;
+export async function cities() {
+  citiesCache ??= api("/api/cities");
+  return citiesCache;
 }
-export function getRecent() {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY)) || [];
-  } catch {
-    return [];
-  }
+export async function currentCity() {
+  const list = await cities();
+  return list.find((c) => c.key === localStorage.getItem(CITY_KEY)) ?? list[0];
 }
-export function setPlace(place) {
-  localStorage.setItem(PLACE_KEY, JSON.stringify(place));
-  if (!place.key) {
-    const recent = getRecent().filter((p) => !(p.lat === place.lat && p.lon === place.lon));
-    localStorage.setItem(RECENT_KEY, JSON.stringify([place, ...recent].slice(0, 6)));
-  }
-  window.dispatchEvent(new CustomEvent("placechange", { detail: place }));
-}
-export const placeParams = (p) => ({ lat: p.lat, lon: p.lon, name: p.name, detail: p.detail, tz: p.timezone });
-export const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
-
-let presetsCache = null;
-export async function presets() {
-  presetsCache ??= api("/api/places/presets");
-  return presetsCache;
+export function setCity(city) {
+  localStorage.setItem(CITY_KEY, city.key);
+  window.dispatchEvent(new CustomEvent("citychange", { detail: city }));
 }
 
-export async function currentPlace() {
-  return getPlace() ?? (await presets())[0];
-}
-
-// Chips for the config cities and the places searched before; `onPick` runs with the chosen place.
-export async function renderPlaceChips(el, current) {
-  const list = [...(await presets()), ...getRecent()];
+// Chips for the config cities; picking one fires "citychange".
+export async function renderCityChips(el, current) {
+  const list = await cities();
   el.innerHTML = list
-    .map((p, i) => `<button class="chip${samePlace(p, current) ? " active" : ""}" data-i="${i}">${esc(p.name)}</button>`)
+    .map((c) => `<button class="chip${c.key === current.key ? " active" : ""}" data-key="${esc(c.key)}">${esc(c.name)}</button>`)
     .join("");
   el.onclick = (e) => {
-    const b = e.target.closest("button[data-i]");
-    if (b) setPlace(list[Number(b.dataset.i)]);
+    const b = e.target.closest("button[data-key]");
+    if (b && b.dataset.key !== current.key) setCity(list.find((c) => c.key === b.dataset.key));
   };
 }
 
-// ---- Search box in the top bar ----------------------------------------------------------------------------------
+// ---- Sources: fixed colours so a source keeps its colour on every page -----------------------------------------
+// Only three categorical slots are used (validated all-pairs in both modes); every other model is neutral grey.
 
-export function initSearch() {
-  const input = document.getElementById("search");
-  const list = document.getElementById("results");
-  let items = [];
-  let active = -1;
-  let timer;
-  let token = 0; // ignore search responses for text the user already changed
-
-  const close = () => {
-    list.hidden = true;
-    active = -1;
-  };
-  const render = () => {
-    list.innerHTML = items.length
-      ? items
-          .map(
-            (p, i) =>
-              `<li role="option" data-i="${i}" aria-selected="${i === active}">${esc(p.name)}` +
-              `${p.detail ? `<div class="d">${esc(p.detail)}</div>` : ""}</li>`,
-          )
-          .join("")
-      : `<li class="muted">Không tìm thấy địa điểm nào</li>`;
-    list.hidden = false;
-  };
-  const pick = (i) => {
-    if (!items[i]) return;
-    setPlace(items[i]);
-    input.value = "";
-    input.blur();
-    close();
-  };
-
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    const mine = ++token;
-    const q = input.value.trim();
-    if (q.length < 2) return close();
-    timer = setTimeout(async () => {
-      let found;
-      try {
-        found = await api("/api/places/search", { q });
-      } catch (err) {
-        if (mine !== token) return;
-        items = [];
-        list.innerHTML = `<li class="muted">${esc(err.message)}</li>`;
-        list.hidden = false;
-        return;
-      }
-      if (mine !== token) return;
-      items = found;
-      active = items.length ? 0 : -1;
-      render();
-    }, 250);
-  });
-  input.addEventListener("keydown", (e) => {
-    if (list.hidden) return;
-    if (e.key === "ArrowDown") active = Math.min(active + 1, items.length - 1);
-    else if (e.key === "ArrowUp") active = Math.max(active - 1, 0);
-    else if (e.key === "Enter") return pick(active);
-    else if (e.key === "Escape") return close();
-    else return;
-    e.preventDefault();
-    render();
-  });
-  list.addEventListener("mousedown", (e) => {
-    const li = e.target.closest("li[data-i]");
-    if (li) pick(Number(li.dataset.i));
-  });
-  input.addEventListener("blur", () => setTimeout(close, 150));
+// The ML model is told apart by shape (diamond markers in secondary ink), not by a fourth hue.
+const HIGHLIGHT = { blend: 1, ecmwf_ifs: 2, chronos: 3 };
+export function sourceColor(key) {
+  if (key in HIGHLIGHT) return css(`--series-${HIGHLIGHT[key]}`);
+  if (key === "obs") return css("--ink");
+  if (key === "ml") return css("--ink-2");
+  return css("--muted");
 }
 
 // ---- Charts: Plotly themed from the CSS tokens, re-drawn when the color scheme changes ----------------------------
 
 export const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const series = (i) => css(`--series-${i}`);
+// A CSS hex colour with transparency, in a form Plotly understands.
+export function alpha(hex, a) {
+  const h = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.length === 3 ? h[i / 2].repeat(2) : h.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},${a})`;
+}
 
 export function baseLayout(extra = {}) {
   const grid = css("--grid");

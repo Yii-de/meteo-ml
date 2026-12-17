@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bảng xếp hạng · Meteo ML</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" defer></script>
+  <script type="module" src="/static/js/benchmark.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">🌤️ Meteo ML</a>
+      <nav class="nav"><a href="/">Dự báo</a><a href="/benchmark">Bảng xếp hạng</a><a href="/model">Kiểm chứng mô hình</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <div id="cities" class="places"></div>
+    <section class="card">
+      <div class="card-head">
+        <div><h2 id="title">Bảng xếp hạng các nguồn dự báo</h2>
+          <div class="muted small" id="subtitle">Skill so với trung bình thô của các mô hình NWP, trên cùng các ngày: dương là tốt hơn.</div></div>
+        <div class="seg" id="task"><button data-v="temp">Nhiệt độ</button><button data-v="rain">Mưa</button></div>
+      </div>
+      <div id="content"><div class="notice"><span class="spinner"></span>Đang tải bảng xếp hạng…</div></div>
+    </section>
+  </main>
+
+  <footer>
+    Mọi điểm số trên trang này lấy từ giai đoạn Design (walk-forward); giai đoạn Holdout chỉ được chấm một lần.
+  </footer>
+</body>
+</html>
