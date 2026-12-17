@@ -64,7 +64,7 @@ pytest
 | Tests cover changed lines | less than **90%** of the lines your PR adds or changes under `src/` are executed by tests (`diff-cover`) |
 | Source changes come with tests | `src/meteo/` changed but nothing under `tests/` did (the Tech Lead may add the `no-tests-needed` label for pure refactors) |
 | Repo hygiene | `data/`, `results/`, `*.parquet`, `.env`, coverage files or files > 2 MB are committed; a commit subject is > 72 characters; a commit has an AI co-author trailer |
-| Licences | a dependency is licensed GPL, AGPL or LGPL (see [docs/LICENSES.md](docs/LICENSES.md)) |
+| Licences | a dependency is licensed GPL, AGPL or LGPL (see [docs/reference/licenses.md](docs/reference/licenses.md)) |
 | Build docs | the MkDocs site fails to build with `--strict` (for example a broken link) |
 
 Install the pre-commit hooks once (`pip install pre-commit && pre-commit install`) to run ruff and basic file checks

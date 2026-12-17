@@ -15,12 +15,12 @@ forecast is.
 | Where to go | |
 |---|---|
 | Install and run | [Getting started](getting-started.md) |
-| How the evaluation works | [Methodology](methodology.md) |
-| Put your model on the leaderboard | [Add a forecast source](benchmark.md) |
-| Contribute code, docs or experiments | [Contributing](contributing.md) |
+| How the evaluation works | [Methodology](explanation/methodology.md) |
+| Put your model on the leaderboard | [Add a forecast source](how-to/add-forecast-source.md) |
+| Contribute code, docs or experiments | [Contributing](how-to/contribute.md) |
 | Interfaces between modules | [Module contracts](CONTRACTS.md) |
-| Licences of code, data and models | [Licences](LICENSES.md) |
-| Người mới, đọc bằng tiếng Việt | [Giải thích](GIAI-THICH.md) · [README tiếng Việt](https://github.com/Yii-de/meteo-ml/blob/main/README.vi.md) |
+| Licences of code, data and models | [Licences](reference/licenses.md) |
+| Người mới, đọc bằng tiếng Việt | [Giải thích](explanation/concepts.md) · [README tiếng Việt](https://github.com/Yii-de/meteo-ml/blob/main/README.vi.md) |
 
 The code is released under the MIT License. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0;
 the free API is for non-commercial use), including ERA5 reanalysis from the Copernicus Climate Change Service.

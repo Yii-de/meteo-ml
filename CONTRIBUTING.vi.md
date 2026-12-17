@@ -65,7 +65,7 @@ pytest
 | Tests cover changed lines | dưới **90%** số dòng PR thêm hoặc sửa trong `src/` được test chạy qua (`diff-cover`) |
 | Source changes come with tests | sửa `src/meteo/` mà không sửa gì trong `tests/` (Tech Lead có thể gắn nhãn `no-tests-needed` cho refactor thuần) |
 | Repo hygiene | commit `data/`, `results/`, `*.parquet`, `.env`, file coverage hoặc file > 2 MB; tiêu đề commit > 72 ký tự; commit có trailer đồng tác giả AI |
-| Licences | có thư viện dùng giấy phép GPL, AGPL hoặc LGPL (xem [docs/LICENSES.md](docs/LICENSES.md)) |
+| Licences | có thư viện dùng giấy phép GPL, AGPL hoặc LGPL (xem [docs/reference/licenses.vi.md](docs/reference/licenses.vi.md)) |
 | Build docs | trang tài liệu MkDocs build lỗi ở chế độ `--strict` (ví dụ link hỏng) |
 
 Cài pre-commit một lần (`pip install pre-commit && pre-commit install`) để ruff và các kiểm tra file cơ bản tự chạy

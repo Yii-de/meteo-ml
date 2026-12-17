@@ -22,7 +22,7 @@ cách trung thực mỗi dự báo tốt đến đâu:
 - **Một bộ trộn xác suất** các nguồn đó (EMOS cửa sổ cuộn cho nhiệt độ, hồi quy logistic cho mưa). Nó được so với
   trung bình thô của các mô hình NWP, tức thứ mà ai cũng có miễn phí.
 
-📖 **Tài liệu:** <https://yii-de.github.io/meteo-ml/> · 🇻🇳 [Giải thích cho người mới](docs/GIAI-THICH.md)
+📖 **Tài liệu:** <https://yii-de.github.io/meteo-ml/> · 🇻🇳 [Giải thích cho người mới](docs/explanation/concepts.vi.md)
 
 ## Nguyên tắc
 
@@ -103,4 +103,4 @@ Nếu bạn dùng meteo-ml hoặc kết quả benchmark, hãy trích dẫn theo 
 
 Code được phát hành theo [giấy phép MIT](LICENSE). Dữ liệu thời tiết từ [Open-Meteo.com](https://open-meteo.com/)
 (CC BY 4.0; API miễn phí chỉ dùng phi thương mại), gồm dữ liệu tái phân tích ERA5 của Copernicus Climate Change
-Service. Giấy phép của mọi thư viện, nguồn dữ liệu và mô hình được liệt kê trong [docs/LICENSES.md](docs/LICENSES.md).
+Service. Giấy phép của mọi thư viện, nguồn dữ liệu và mô hình được liệt kê trong [docs/reference/licenses.vi.md](docs/reference/licenses.vi.md).

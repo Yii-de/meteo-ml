@@ -78,4 +78,4 @@ by that skill. Persistence and Climatology stay in every table.
 | `cover80` | share of days inside the 80% interval, about 0.80 when calibrated |
 | Brier, `bss` | rain probability error, and its skill against `nwp_mean` |
 
-See [Add a forecast source](benchmark.md) to put a model on the leaderboard.
+See [Add a forecast source](../how-to/add-forecast-source.md) to put a model on the leaderboard.

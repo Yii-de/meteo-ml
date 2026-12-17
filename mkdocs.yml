@@ -10,11 +10,14 @@ theme:
   name: material
   language: en
   features:
+    - navigation.tabs
     - navigation.sections
     - navigation.top
+    - navigation.footer
     - content.code.copy
     - content.action.edit
     - search.highlight
+    - search.suggest
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -23,17 +26,22 @@ theme:
       scheme: slate
       toggle: {icon: material/brightness-4, name: Light mode}
 
+# Pages follow the Diátaxis layout: a tutorial, how-to guides, explanations and reference.
+# Each page has an English file (`page.md`) and a Vietnamese one (`page.vi.md`); a page without a translation falls
+# back to the other language.
 nav:
   - Home: index.md
   - Getting started: getting-started.md
-  - Methodology: methodology.md
-  - Add a forecast source: benchmark.md
-  - Contributing: contributing.md
+  - How-to guides:
+      - Add a forecast source: how-to/add-forecast-source.md
+      - Contribute: how-to/contribute.md
+  - Explanation:
+      - Methodology: explanation/methodology.md
+      - Concepts for newcomers: explanation/concepts.md
   - Reference:
-      - Module contracts: CONTRACTS.md
       - Python API: reference/api.md
-      - Licences: LICENSES.md
-  - Giải thích (Tiếng Việt): GIAI-THICH.md
+      - Module contracts: CONTRACTS.md
+      - Licences: reference/licenses.md
 
 markdown_extensions:
   - admonition
@@ -45,6 +53,34 @@ markdown_extensions:
 
 plugins:
   - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: vi
+          name: Tiếng Việt
+          build: true
+          site_description: Dự báo thời tiết causal và benchmark mở các mô hình NWP, AI và ML cho Việt Nam
+          nav_translations:
+            Home: Trang chủ
+            Getting started: Bắt đầu
+            How-to guides: Hướng dẫn
+            Add a forecast source: Thêm nguồn dự báo
+            Contribute: Đóng góp
+            Explanation: Giải thích
+            Methodology: Phương pháp
+            Concepts for newcomers: Khái niệm cho người mới
+            Reference: Tra cứu
+            Command line: Dòng lệnh
+            Python API: Python API
+            Module contracts: Contract các module
+            Licences: Giấy phép
   - mkdocstrings:
       handlers:
         python:

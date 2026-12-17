@@ -23,7 +23,7 @@ and measures honestly how good each forecast is:
   It is judged against the raw mean of the NWP models, the forecast anyone already gets for free.
 
 📖 **Documentation:** <https://yii-de.github.io/meteo-ml/> · 🇻🇳 [README tiếng Việt](README.vi.md) ·
-[Giải thích cho người mới](docs/GIAI-THICH.md)
+[Giải thích cho người mới](docs/explanation/concepts.vi.md)
 
 ## Principles
 
@@ -104,4 +104,4 @@ If you use meteo-ml or its benchmark results, please cite it with the metadata i
 
 The code is released under the [MIT License](LICENSE). Weather data by [Open-Meteo.com](https://open-meteo.com/)
 (CC BY 4.0; the free API is for non-commercial use), including ERA5 reanalysis from the Copernicus Climate Change
-Service. Licences of every dependency, data source and model are listed in [docs/LICENSES.md](docs/LICENSES.md).
+Service. Licences of every dependency, data source and model are listed in [docs/reference/licenses.md](docs/reference/licenses.md).
