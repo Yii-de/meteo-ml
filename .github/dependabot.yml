@@ -1,0 +1,21 @@
+# Weekly update PRs for Python dependencies and GitHub Actions; minor and patch bumps are grouped into one PR.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # CI pins ruff exactly (format output changes between versions); bump it on purpose, with a reformat PR.
+      - dependency-name: ruff
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
