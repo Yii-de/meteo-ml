@@ -25,7 +25,7 @@ A `pandas.DataFrame` with:
    libraries go in an optional extra.
 2. **Tests, offline**: a lead-time tamper test (change every observation from day `c` on; forecasts issued before
    `c` must not change) and one hand-checked alignment value. Mock the API or pass a fake predictor.
-3. **Licence**: add the data or weights licence to [Licences](LICENSES.md).
+3. **Licence**: add the data or weights licence to [Licences](../reference/licenses.md).
 4. **Score it on the Design period**:
 
     ```bash
@@ -34,7 +34,7 @@ A `pandas.DataFrame` with:
     ```
 
 5. Open a pull request with the leaderboard rows, the source's coverage (first day, number of days) and the number
-   of configurations tried, following [Contributing](contributing.md).
+   of configurations tried, following [Contributing](contribute.md).
 
 ## How sources are scored
 
