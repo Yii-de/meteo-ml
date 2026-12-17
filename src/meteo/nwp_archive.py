@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from meteo.data import DATA_DIR, _get_json_with_retry
+from meteo.data import DATA_DIR, FORECAST_URL, _get_json_with_retry
 
 PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 LEAD_DAYS: tuple[int, ...] = (1, 2, 3, 4, 5)
@@ -132,6 +132,50 @@ def load_nwp_runs(
     path.parent.mkdir(parents=True, exist_ok=True)
     daily.to_parquet(path)
     return daily
+
+
+def fetch_live_forecasts(
+    lat: float,
+    lon: float,
+    models: list[str] | None = None,
+    lead_days: tuple[int, ...] = LEAD_DAYS,
+    today: pd.Timestamp | None = None,
+    timeout: int = 60,
+) -> dict[str, pd.DataFrame]:
+    """The latest run of every model, in the archive layout: row = target day `today + N`, column `*_d{N}`.
+
+    The latest run is treated as issued `today` (UTC), so the target day `today + N` has lead `N`, matching
+    `*_previous_dayN` in the archive. Models without data (e.g. a run not published yet) get all-NaN columns.
+    """
+    models = models or list(NWP_MODELS)
+    today = pd.Timestamp.now(tz="UTC") if today is None else pd.Timestamp(today)
+    today = (today.tz_localize("UTC") if today.tzinfo is None else today.tz_convert("UTC")).normalize()
+    ids = {m: NWP_MODELS[m].openmeteo for m in models}
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "hourly": "temperature_2m,precipitation",
+        "models": ",".join(ids.values()),
+        "forecast_days": max(lead_days) + 1,
+        "timezone": "UTC",
+    }
+    payload = _get_json_with_retry(params, timeout=timeout, url=FORECAST_URL)["hourly"]
+    index = pd.to_datetime(pd.Index(payload["time"]), utc=True)
+    targets = pd.DatetimeIndex([today + pd.Timedelta(days=n) for n in lead_days], name="time")
+    out = {}
+    for model, om in ids.items():
+        hourly = pd.DataFrame(index=index)
+        for var in ("temperature_2m", "precipitation"):
+            values = payload.get(f"{var}_{om}", payload.get(var) if len(ids) == 1 else None)
+            hourly[f"{var}_previous_day0"] = pd.to_numeric(pd.Series(values, index=index), errors="coerce")
+        day = daily_from_hourly(hourly, lead_days=(0,)).reindex(targets)
+        frame = pd.DataFrame(index=targets)
+        for n in lead_days:
+            target = today + pd.Timedelta(days=n)
+            frame[f"temp_d{n}"] = day["temp_d0"].where(day.index == target)
+            frame[f"precip_d{n}"] = day["precip_d0"].where(day.index == target)
+        out[model] = frame.astype(float)
+    return out
 
 
 def main() -> None:  # pragma: no cover - thin CLI wrapper

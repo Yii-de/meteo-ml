@@ -96,3 +96,47 @@ def test_model_registry_names_physics_and_ai_models():
     kinds = {m.kind for m in na.NWP_MODELS.values()}
     assert kinds == {"physics", "ai"}
     assert na.NWP_MODELS["ecmwf_aifs"].openmeteo == "ecmwf_aifs025_single"
+
+
+def test_live_forecasts_put_the_latest_run_on_target_days_by_lead(monkeypatch):
+    seen = {}
+
+    def fake(params, timeout, url):
+        seen.update(params, url=url)
+        idx = pd.date_range("2026-12-17", periods=24 * 4, freq="h")
+        temps = [20.0 + i // 24 for i in range(len(idx))]  # 20 on day 0, 21 on day 1, ...
+        return {
+            "hourly": {
+                "time": list(idx.strftime("%Y-%m-%dT%H:%M")),
+                "temperature_2m_ecmwf_ifs025": temps,
+                "precipitation_ecmwf_ifs025": [0.5] * len(idx),
+                "temperature_2m_gfs_graphcast025": [None] * len(idx),
+                "precipitation_gfs_graphcast025": [None] * len(idx),
+            }
+        }
+
+    monkeypatch.setattr(na, "_get_json_with_retry", fake)
+    out = na.fetch_live_forecasts(21.0, 105.8, ["ecmwf_ifs", "graphcast"], lead_days=(1, 2), today="2026-12-17")
+    assert seen["url"] == na.FORECAST_URL and seen["models"] == "ecmwf_ifs025,gfs_graphcast025"
+    ifs = out["ecmwf_ifs"]
+    day1, day2 = pd.Timestamp("2026-12-18", tz="UTC"), pd.Timestamp("2026-12-19", tz="UTC")
+    assert ifs.loc[day1, "temp_d1"] == 21.0 and ifs.loc[day2, "temp_d2"] == 22.0
+    assert ifs.loc[day1, "precip_d1"] == pytest.approx(12.0)
+    assert np.isnan(ifs.loc[day1, "temp_d2"]) and np.isnan(ifs.loc[day2, "temp_d1"])  # one lead per target day
+    assert out["graphcast"].isna().all().all()
+
+
+def test_live_forecast_of_a_single_model_uses_unsuffixed_keys(monkeypatch):
+    def fake(params, timeout, url):
+        idx = pd.date_range("2026-12-17", periods=48, freq="h")
+        return {
+            "hourly": {
+                "time": list(idx.strftime("%Y-%m-%dT%H:%M")),
+                "temperature_2m": [25.0] * 48,
+                "precipitation": [0.0] * 48,
+            }
+        }
+
+    monkeypatch.setattr(na, "_get_json_with_retry", fake)
+    out = na.fetch_live_forecasts(21.0, 105.8, ["gfs"], lead_days=(1,), today="2026-12-17")
+    assert out["gfs"].iloc[0]["temp_d1"] == 25.0
