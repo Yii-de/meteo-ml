@@ -158,16 +158,23 @@ def test_nwp_mean_averages_only_the_ensemble_and_skips_missing_rain(setup):
     pd.testing.assert_series_equal(both.loc[late, "nwp_mean_rain"], both.loc[late, "noisy_rain"], check_names=False)
 
 
-def test_leaderboard_ranks_sources_within_each_city_and_horizon():
-    a = pd.DataFrame({"n": 1, "crps": [0.5, 0.9, 0.7]}, index=pd.Index(["blend", "persistence", "gfs"], name="source"))
-    b = pd.DataFrame({"n": 1, "crps": [1.2, 1.0]}, index=pd.Index(["blend", "gfs"], name="source"))
+def test_leaderboard_ranks_sources_by_skill_within_each_city_and_horizon():
+    a = pd.DataFrame(
+        {"n": 1, "crps_skill": [0.4, -0.5, 0.1], "crps": [0.5, 0.9, 0.7]},
+        index=pd.Index(["blend", "persistence", "gfs"], name="source"),
+    )
+    # "gfs" has the lower raw CRPS (a shorter, easier period) but less skill on its own days: skill decides.
+    b = pd.DataFrame(
+        {"n": [1000, 100], "crps_skill": [0.3, 0.2], "crps": [1.2, 1.0]},
+        index=pd.Index(["blend", "gfs"], name="source"),
+    )
     board = bl.leaderboard({("hanoi", 1): a, ("hanoi", 3): b})
     assert board[["city", "horizon", "source", "rank"]].values.tolist() == [
         ["hanoi", 1, "blend", 1],
         ["hanoi", 1, "gfs", 2],
         ["hanoi", 1, "persistence", 3],
-        ["hanoi", 3, "gfs", 1],
-        ["hanoi", 3, "blend", 2],
+        ["hanoi", 3, "blend", 1],
+        ["hanoi", 3, "gfs", 2],
     ]
     assert bl.leaderboard({}).empty
 
@@ -203,6 +210,9 @@ def test_blend_design_extends_past_the_era5_holdout_only_after_its_release(blend
 
 
 def test_leaderboard_leaves_out_sources_without_forecasts():
-    table = pd.DataFrame({"n": [300, 0], "crps": [0.5, np.nan]}, index=pd.Index(["blend", "ecmwf_aifs"], name="source"))
+    table = pd.DataFrame(
+        {"n": [300, 0], "crps_skill": [0.3, np.nan], "crps": [0.5, np.nan]},
+        index=pd.Index(["blend", "ecmwf_aifs"], name="source"),
+    )
     board = bl.leaderboard({("hanoi", 1): table})
     assert board["source"].tolist() == ["blend"] and board["rank"].tolist() == [1]
