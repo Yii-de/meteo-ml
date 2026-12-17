@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose a new capability (a forecast source, a metric, a page, a tool)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can a user or contributor not do today, and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should change? Name the modules or pages involved.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Methodology
+      description: See CONTRIBUTING.md and docs/CONTRACTS.md
+      options:
+        - label: Uses only data available at forecast time (no look-ahead) and never selects on the holdout
+          required: true
+        - label: Changes a cross-module contract (needs agreement from all 5 members)

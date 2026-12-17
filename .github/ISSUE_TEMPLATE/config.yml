@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Yii-de/meteo-ml/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue (see SECURITY.md).
+  - name: How to contribute
+    url: https://github.com/Yii-de/meteo-ml/blob/main/CONTRIBUTING.md
+    about: Branch, pull request and review workflow, and the methodology rules.
