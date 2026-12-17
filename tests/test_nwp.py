@@ -101,3 +101,10 @@ def test_uv_level(uv, text):
 )
 def test_aqi_level(aqi, text):
     assert aqi_level(aqi)[0] == text
+
+
+@pytest.mark.parametrize("missing", [None, float("nan")])
+def test_labels_are_none_when_the_value_is_missing(missing):
+    assert wind_direction(missing) is None
+    assert uv_level(missing) is None
+    assert aqi_level(missing) is None

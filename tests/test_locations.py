@@ -44,6 +44,14 @@ def test_search_locations_handles_no_results_and_short_queries(monkeypatch):
     assert search_locations("a") == []  # too short: no request at all
 
 
+def test_search_locations_handles_null_results_and_timezone(monkeypatch):
+    payload = {"results": [{**HUE, "timezone": None}]}
+    monkeypatch.setattr(data_mod.requests, "get", lambda url, params, timeout: _FakeResponse(payload=payload))
+    assert search_locations("Huế")[0].timezone == "UTC"
+    monkeypatch.setattr(data_mod.requests, "get", lambda url, params, timeout: _FakeResponse(payload={"results": None}))
+    assert search_locations("Huế") == []
+
+
 def test_location_key_is_stable_and_file_safe():
     key = Location("Huế", 16.4619, 107.59546).key
     assert key == Location("Hue", 16.46190001, 107.5954601).key

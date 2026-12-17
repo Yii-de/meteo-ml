@@ -1,3 +1,5 @@
+**English** · [Tiếng Việt](CONTRIBUTING.vi.md)
+
 # Contributing to meteo-ml
 
 Welcome! This project is built by a 5-person team following strict engineering and ML methodology discipline.
@@ -62,8 +64,11 @@ pytest
 | Tests cover changed lines | less than **90%** of the lines your PR adds or changes under `src/` are executed by tests (`diff-cover`) |
 | Source changes come with tests | `src/meteo/` changed but nothing under `tests/` did (the Tech Lead may add the `no-tests-needed` label for pure refactors) |
 | Repo hygiene | `data/`, `results/`, `*.parquet`, `.env`, coverage files or files > 2 MB are committed; a commit subject is > 72 characters; a commit has an AI co-author trailer |
+| Licences | a dependency is licensed GPL, AGPL or LGPL (see [docs/reference/licenses.md](docs/reference/licenses.md)) |
+| Build docs | the MkDocs site fails to build with `--strict` (for example a broken link) |
 
-Run the same checks locally before pushing:
+Install the pre-commit hooks once (`pip install pre-commit && pre-commit install`) to run ruff and basic file checks
+on every commit. Run the same checks locally before pushing:
 
 ```bash
 ruff check . && ruff format --check .
@@ -78,3 +83,34 @@ diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
 3. **Select on the design period only** (before `holdout_start` in `config.yaml`). Evaluate the holdout period **once** on the frozen configuration.
 4. **Always compare against Persistence and Climatology** (Skill Score > 0 matters more than raw accuracy).
 5. **Report negative results too**: log how many configurations were tried on the design period.
+6. **Forecast sources are causal by lead time.** A forecast for day `D` at lead `N` uses only data up to the end of
+   `D - N`, verified by a tamper test on the issue day (benchmark modules, PR #40).
+7. **The blend must beat the raw NWP mean.** Benchmark results lead with skill against `nwp_mean` computed on the same
+   days, and still report Persistence and Climatology.
+
+## Releases and versioning
+
+The project follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+
+- **MAJOR**: a breaking change to a contract in `docs/CONTRACTS.md` (a function signature, a DataFrame schema, a
+  config key) or to the web API.
+- **MINOR**: a backward-compatible feature (a new forecast source, metric, page or CLI option).
+- **PATCH**: a backward-compatible bug fix.
+
+Every pull request that changes behaviour adds a line under `## [Unreleased]` in `CHANGELOG.md`
+(Added / Changed / Fixed / Removed), with the PR number.
+
+To release (Tech Lead, after all 5 members agree; `v1.0.0` comes after the one-time holdout run):
+
+1. In a PR: rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and set
+   `version = "X.Y.Z"` in `pyproject.toml`.
+2. After it is merged: `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
+3. The `Release` workflow checks that the tag matches `pyproject.toml`, publishes a GitHub Release with that changelog
+   section, and pushes the Docker image to `ghcr.io/yii-de/meteo-ml:X.Y.Z` (when the repository has a `Dockerfile`).
+
+## Community
+
+- Be kind and constructive: see the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Vietnamese text on GitHub (issues, PRs, reviews) uses "tôi" / "bạn": the team is the same age.
+- Report security problems privately: see [SECURITY.md](SECURITY.md).
+- Use the issue templates for bugs, feature requests and experiments.

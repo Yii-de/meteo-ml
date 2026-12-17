@@ -47,7 +47,8 @@ def input_bias(
     if len(shared) < min_overlap:
         return pd.Series(0.0, index=list(BIAS_VARS))
     diff = other.loc[shared, list(BIAS_VARS)] - reference.loc[shared, list(BIAS_VARS)]
-    return diff.mean().fillna(0.0)
+    # Each variable needs `min_overlap` values present in both sources, not only shared timestamps.
+    return diff.mean().where(diff.count() >= min_overlap, 0.0).fillna(0.0)
 
 
 def correct_bias(df: pd.DataFrame, bias: pd.Series) -> pd.DataFrame:
@@ -57,7 +58,9 @@ def correct_bias(df: pd.DataFrame, bias: pd.Series) -> pd.DataFrame:
         out[col] = out[col] - b
     out["humidity"] = out["humidity"].clip(0.0, 100.0)
     out[["wind_speed", "radiation"]] = out[["wind_speed", "radiation"]].clip(lower=0.0)
-    out["dew_point"] = out[["dew_point", "temp"]].min(axis=1)
+    # Cap the dew point at the temperature, but leave a missing dew point missing for quality_control.
+    over = out["dew_point"] > out["temp"]
+    out.loc[over, "dew_point"] = out.loc[over, "temp"]
     return out
 
 

@@ -1,0 +1,99 @@
+site_name: meteo-ml
+site_description: Causal weather forecasting and an open benchmark of NWP, AI and ML forecasts for Vietnam
+site_url: https://yii-de.github.io/meteo-ml/
+repo_url: https://github.com/Yii-de/meteo-ml
+repo_name: Yii-de/meteo-ml
+edit_uri: edit/main/docs/
+copyright: Code under the MIT License · Weather data by Open-Meteo.com (CC BY 4.0)
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - content.action.edit
+    - search.highlight
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+
+# Pages follow the Diátaxis layout: a tutorial, how-to guides, explanations and reference.
+# Each page has an English file (`page.md`) and a Vietnamese one (`page.vi.md`); a page without a translation falls
+# back to the other language.
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - How-to guides:
+      - Add a forecast source: how-to/add-forecast-source.md
+      - Contribute: how-to/contribute.md
+  - Explanation:
+      - Methodology: explanation/methodology.md
+      - Concepts for newcomers: explanation/concepts.md
+  - Reference:
+      - Command line: reference/cli.md
+      - Python API: reference/api.md
+      - Module contracts: CONTRACTS.md
+      - Licences: reference/licenses.md
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.arithmatex: {generic: true}
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: vi
+          name: Tiếng Việt
+          build: true
+          site_description: Dự báo thời tiết causal và benchmark mở các mô hình NWP, AI và ML cho Việt Nam
+          nav_translations:
+            Home: Trang chủ
+            Getting started: Bắt đầu
+            How-to guides: Hướng dẫn
+            Add a forecast source: Thêm nguồn dự báo
+            Contribute: Đóng góp
+            Explanation: Giải thích
+            Methodology: Phương pháp
+            Concepts for newcomers: Khái niệm cho người mới
+            Reference: Tra cứu
+            Command line: Dòng lệnh
+            Python API: Python API
+            Module contracts: Contract các module
+            Licences: Giấy phép
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            show_root_heading: true
+            docstring_style: google
+            members_order: source
+            filters: ["!^_"]
+
+validation:
+  links:
+    absolute_links: relative_to_docs
+    anchors: warn

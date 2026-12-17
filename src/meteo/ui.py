@@ -38,8 +38,9 @@ def location_picker(cfg: dict) -> tuple[Location, dict, str]:
         except Exception as exc:  # network or API error: keep the page usable with the current place
             side.error(f"Không tìm được địa điểm ({type(exc).__name__}).")
             found = []
-        if query.strip() and not found:
-            side.caption("Không tìm thấy địa điểm nào.")
+        else:
+            if not found:
+                side.caption("Không tìm thấy địa điểm nào.")
         if found:
             pick = side.selectbox("Kết quả", found, format_func=lambda loc: loc.label)
             if side.button("Chọn địa điểm này", type="primary"):

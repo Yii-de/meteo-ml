@@ -181,6 +181,25 @@ def test_air_quality_is_optional(page, monkeypatch):
     assert not at.exception and "AQI" not in _html(at)
 
 
+def test_page_handles_missing_nwp_values(page, monkeypatch):
+    def gaps():
+        details = _fake_details()
+        for col in ("wind_direction_10m", "uv_index"):
+            details.current[col] = float("nan")
+        details.daily["sunrise"] = pd.NaT
+        details.daily["sunset"] = pd.NaT
+        return details
+
+    monkeypatch.setattr(nwp_mod, "fetch_nwp_details", lambda lat, lon: gaps())
+    monkeypatch.setattr(nwp_mod, "fetch_air_quality", lambda lat, lon: pd.Series({"us_aqi": float("nan")}))
+    monkeypatch.setattr(fc, "fetch_nwp_forecast", lambda lat, lon: _fake_nwp().assign(precip=float("nan")))
+    at = page.run()
+    assert not at.exception
+    text = _html(at) + " " + " ".join(f"{m.value} {m.help}" for m in at.metric)
+    assert "Cực cao" not in text and "Nguy hại" not in text and "AQI" not in text
+    assert not re.search(r"\bnan\b|NaT", text)
+
+
 def test_model_inputs_explain_the_bias_correction(page, monkeypatch):
     weather, forecast, era5_end = _fake_result()
     weather.attrs["input_bias"] = pd.Series(
@@ -251,6 +270,7 @@ def test_search_without_results_or_with_network_error(page, monkeypatch):
     at.sidebar.text_input[0].input("Huế").run()
     assert not at.exception
     assert "Không tìm được địa điểm" in at.sidebar.error[0].value
+    assert not any("Không tìm thấy" in c.value for c in at.sidebar.caption), "an error is not 'no results'"
     assert page.calls[-1] == "hanoi", "the forecast keeps showing the current place"
 
 
