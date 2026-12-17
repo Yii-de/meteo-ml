@@ -75,4 +75,22 @@ nguồn đang chấm có dự báo, và bảng xếp hạng xếp theo skill đ�
 | `cover80` | tỷ lệ ngày nằm trong khoảng 80%, khoảng 0,80 khi đã hiệu chỉnh tốt |
 | Brier, `bss` | sai số xác suất mưa, và skill so với `nwp_mean` |
 
+## Kiểm chứng ERA5 bằng trạm khí tượng GHCN-Daily
+
+Vì ERA5 là dữ liệu tái phân tích dạng ô lưới (~9–25 km), `meteo.stations` kiểm tra độ lệch nhiệt độ
+trung bình ngày của ERA5 so với quan trắc trạm NOAA GHCN-Daily (`TAVG`) trên giai đoạn Design
+(`2016-01-01` đến `2024-12-31`):
+
+| Thành phố | Trạm | n | MAE (°C) | RMSE (°C) | Bias (ERA5 − Trạm, °C) | Tương quan ($r$) | Mùa khô MAE / Bias | Mùa mưa MAE / Bias |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| Hà Nội | Nội Bài (`VMM00048820`) | 3.274 | 1,167 | 1,380 | −0,831 | 0,977 | 1,153 / −0,702 | 1,181 / −0,958 |
+| Đà Nẵng | Đà Nẵng (`VMM00048855`) | 3.275 | 0,919 | 1,095 | −0,643 | 0,964 | 0,885 / −0,582 | 0,989 / −0,767 |
+| TP.HCM | Tân Sơn Hòa (`VM000048900`) | 3.274 | 1,163 | 1,332 | −1,126 | 0,871 | 0,976 / −0,933 | 1,296 / −1,263 |
+
+ERA5 bám sát biến thiên ngày ($r = 0{,}87\text{--}0{,}98$) và có độ lệch mát hệ thống −0,64 đến −1,13 °C so
+với trạm đô thị/sân bay (phù hợp đặc trưng trung bình ô lưới). Khi chấm lại dự báo nhiệt độ Hà Nội
+`h = 1` (`< 2025-01-01`) theo trạm Nội Bài (`VMM00048820`), `blend` vẫn vượt `nwp_mean` (CRPS 0,911 so
+với 0,937 °C) và cả hai baseline (`persistence` 1,698, `climatology` 2,304 °C), trong khi `graphcast`
+lên hạng 1 (0,773 °C) vì `blend` và `ecmwf_ifs` được hiệu chỉnh theo nền ERA5 mát hơn.
+
 Xem [Thêm nguồn dự báo](../how-to/add-forecast-source.md) để đưa một mô hình lên bảng xếp hạng.

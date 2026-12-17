@@ -78,4 +78,23 @@ by that skill. Persistence and Climatology stay in every table.
 | `cover80` | share of days inside the 80% interval, about 0.80 when calibrated |
 | Brier, `bss` | rain probability error, and its skill against `nwp_mean` |
 
+## ERA5 vs GHCN-Daily station verification
+
+Because ERA5 is a gridded reanalysis (~9–25 km), `meteo.stations` checks how closely its daily mean
+temperature matches NOAA GHCN-Daily meteorological station observations (`TAVG`) on the Design period
+(`2016-01-01` to `2024-12-31`):
+
+| City | Station | n | MAE (°C) | RMSE (°C) | Bias (ERA5 − Station, °C) | Correlation ($r$) | Dry MAE / Bias | Rainy MAE / Bias |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| Hanoi | Noi Bai (`VMM00048820`) | 3,274 | 1.167 | 1.380 | −0.831 | 0.977 | 1.153 / −0.702 | 1.181 / −0.958 |
+| Da Nang | Da Nang (`VMM00048855`) | 3,275 | 0.919 | 1.095 | −0.643 | 0.964 | 0.885 / −0.582 | 0.989 / −0.767 |
+| Ho Chi Minh City | Tan Son Hoa (`VM000048900`) | 3,274 | 1.163 | 1.332 | −1.126 | 0.871 | 0.976 / −0.933 | 1.296 / −1.263 |
+
+ERA5 tracks day-to-day temperature closely ($r = 0.87\text{--}0.98$) with a systematic cool bias of
+−0.64 to −1.13 °C against urban/airport stations (expected for grid-cell averages). When re-scoring
+Hanoi `h = 1` temperature forecasts (`< 2025-01-01`) against Noi Bai (`VMM00048820`), `blend` still
+beats `nwp_mean` (CRPS 0.911 vs 0.937 °C) and both baselines (`persistence` 1.698, `climatology`
+2.304 °C), while `graphcast` ranks first (0.773 °C) because `blend` and `ecmwf_ifs` are calibrated
+to ERA5's cooler grid mean.
+
 See [Add a forecast source](../how-to/add-forecast-source.md) to put a model on the leaderboard.
