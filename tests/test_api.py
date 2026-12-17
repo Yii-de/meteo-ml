@@ -188,11 +188,17 @@ def test_cache_reuses_results_until_they_expire(monkeypatch):
     calls = []
     clock = [100.0]
     monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
-    assert api.cached(("k",), 10, lambda: calls.append(1) or "a") == "a"
-    assert api.cached(("k",), 10, lambda: calls.append(1) or "b") == "a"
+
+    def compute(value):
+        calls.append(value)
+        return value
+
+    first = api.cached(("k",), 10, lambda: compute("a"))
+    again = api.cached(("k",), 10, lambda: compute("b"))
     clock[0] += 11
-    assert api.cached(("k",), 10, lambda: calls.append(1) or "c") == "c"
-    assert len(calls) == 2
+    expired = api.cached(("k",), 10, lambda: compute("c"))
+    assert (first, again, expired) == ("a", "a", "c")
+    assert calls == ["a", "c"]
 
 
 def test_cache_drops_expired_entries_and_their_locks(monkeypatch):
