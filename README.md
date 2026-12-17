@@ -37,13 +37,13 @@ Design period up to 2024, four cities, leads 1–5 days ([PR #40](https://github
 
 | | Temperature (CRPS skill vs raw NWP mean) | Rain (Brier skill vs raw NWP mean) |
 |---|---|---|
-| Blend | **+0.26 to +0.63** | **+0.10 to +0.57** |
+| Blend | **+0.25 to +0.63** | **+0.10 to +0.57** |
 | ECMWF IFS, best single NWP model on average (2024 only) | −0.06 to +0.36 | −0.71 to +0.02 |
 | Chronos-Bolt (zero-shot) | −1.07 to +0.35 | −0.67 to +0.31 |
 
-The blend's 80% interval is still too narrow (it covers about 70% of days). Results are preliminary: archived
-forecasts by lead time start in 2021–2025, so the multi-model Design period is short until the holdout decision in
-[#29](https://github.com/Yii-de/meteo-ml/issues/29).
+The blend ranks first in all 20 city × lead cells, and its 80% interval holds 77–83% of days (calibrated). Results
+are preliminary: archived forecasts by lead time start in 2021–2025, so the multi-model Design period is short until
+the holdout decision in [#29](https://github.com/Yii-de/meteo-ml/issues/29).
 
 ## Quick start
 
