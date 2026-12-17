@@ -3,64 +3,102 @@
 [English](README.md) · **Tiếng Việt**
 
 [![CI](https://github.com/Yii-de/meteo-ml/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Yii-de/meteo-ml/actions/workflows/ci.yml)
-[![Docs](https://github.com/Yii-de/meteo-ml/actions/workflows/docs.yml/badge.svg?branch=main)](https://yii-de.github.io/meteo-ml/)
+[![Docs](https://github.com/Yii-de/meteo-ml/actions/workflows/docs.yml/badge.svg?branch=main)](https://yii-de.github.io/meteo-ml/vi/)
 [![CodeQL](https://github.com/Yii-de/meteo-ml/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Yii-de/meteo-ml/actions/workflows/codeql.yml)
 [![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.vi.md)
 
-**Ở Việt Nam, nguồn dự báo thời tiết nào đáng tin nhất, và trộn chúng lại thì có tốt hơn không?**
+> **Ở Việt Nam, nguồn dự báo thời tiết nào đáng tin nhất, và trộn chúng lại thì có tốt hơn không?**
 
-meteo-ml dự báo **nhiệt độ** trung bình ngày và **xác suất mưa** cho Hà Nội, Đà Nẵng, TP.HCM và Đà Lạt, và đo một
-cách trung thực mỗi dự báo tốt đến đâu:
+meteo-ml dự báo **nhiệt độ** trung bình ngày và **xác suất mưa** cho Hà Nội, Đà Nẵng, TP.HCM và Đà Lạt, trước 1 đến
+5 ngày, và đo một cách trung thực mỗi dự báo tốt đến đâu. Dự án chấm các mô hình thời tiết vật lý, mô hình AI thời
+tiết và mô hình Machine Learning trên cùng các ngày, rồi trộn chúng thành một dự báo xác suất đã được hiệu chỉnh.
 
-- **Mô hình Machine Learning** học trên dữ liệu tái phân tích ERA5, với feature causal và walk-forward validation.
-- **Một benchmark mở** (đang làm, [#39](https://github.com/Yii-de/meteo-ml/issues/39)): các mô hình NWP vật lý
-  (ECMWF IFS, GFS, ICON, JMA, UK Met Office, GEM), mô hình AI thời tiết (ECMWF AIFS, GraphCast) và một foundation
-  model chuỗi thời gian (Chronos-Bolt), cùng được chấm so với ERA5 trên cùng các ngày, lead 1–5 ngày.
-- **Một bộ trộn xác suất** các nguồn đó (EMOS cửa sổ cuộn cho nhiệt độ, hồi quy logistic cho mưa). Nó được so với
-  trung bình thô của các mô hình NWP, tức thứ mà ai cũng có miễn phí.
+📖 **Tài liệu:** <https://yii-de.github.io/meteo-ml/vi/> (Tiếng Việt và English)
 
-📖 **Tài liệu:** <https://yii-de.github.io/meteo-ml/> · 🇻🇳 [Giải thích cho người mới](docs/explanation/concepts.vi.md)
+## Mục lục
 
-## Nguyên tắc
+- [Tính năng](#tính-năng)
+- [Kết quả đến nay](#kết-quả-đến-nay)
+- [Cài đặt](#cài-đặt)
+- [Sử dụng](#sử-dụng)
+- [Cách hoạt động](#cách-hoạt-động)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Lộ trình](#lộ-trình)
+- [Đóng góp](#đóng-góp)
+- [Nhóm phát triển](#nhóm-phát-triển)
+- [Lời cảm ơn](#lời-cảm-ơn)
+- [Trích dẫn](#trích-dẫn)
+- [Giấy phép](#giấy-phép)
 
-- **Không nhìn trộm tương lai (look-ahead).** Dự báo cho ngày `D` làm trước `N` ngày chỉ dùng dữ liệu có tới cuối
-  ngày `D - N`. Mọi feature và nguồn dự báo đều có test phá tương lai và kiểm tra kết quả không đổi.
-- **Holdout chỉ dùng một lần.** Mọi lựa chọn làm trên giai đoạn Design; Holdout được chấm một lần với cấu hình đã
-  đóng băng, sau khi cả nhóm đồng ý.
-- **Tham chiếu trung thực.** Mọi mô hình đều so với Persistence và Climatology; bộ trộn còn so với trung bình NWP thô.
-  Kết quả âm và số cấu hình đã thử đều được ghi lại.
+## Tính năng
+
+- **Benchmark dự báo mở**: các mô hình NWP vật lý (ECMWF IFS, GFS, ICON, JMA, UK Met Office, GEM), mô hình AI thời
+  tiết (ECMWF AIFS, GraphCast) và một foundation model chuỗi thời gian chạy zero-shot (Chronos-Bolt), cùng được chấm
+  so với ERA5 cho lead 1–5 ngày.
+- **Bộ trộn xác suất**: EMOS cửa sổ cuộn cho nhiệt độ (một phân phối dự báo với khoảng 80% đã hiệu chỉnh) và hồi quy
+  logistic cho mưa, được so với trung bình thô của các mô hình NWP.
+- **Nhánh Machine Learning** trên dữ liệu tái phân tích ERA5: feature causal, Ridge / hồi quy logistic và LightGBM.
+- **Không look-ahead ngay từ thiết kế**: mọi feature và nguồn dự báo đều có test phá tương lai và kiểm tra kết quả
+  không đổi.
+- **Đánh giá trung thực**: walk-forward validation có khoảng đệm, Holdout chỉ chấm một lần, và mọi mô hình đều so với
+  Persistence và Climatology.
+- **Ứng dụng**: trang dự báo cho người dùng và dashboard kiểm chứng mô hình (Streamlit).
 
 ## Kết quả đến nay
 
-Giai đoạn Design đến hết 2024, 4 thành phố, lead 1–5 ngày ([PR #40](https://github.com/Yii-de/meteo-ml/pull/40)):
+Giai đoạn Design đến hết 2024, 4 thành phố, lead 1–5 ngày ([PR #40](https://github.com/Yii-de/meteo-ml/pull/40)).
+Skill được đo so với trung bình thô của các mô hình NWP trên cùng các ngày (dương là tốt hơn):
 
-| | Nhiệt độ (CRPS skill so với trung bình NWP thô) | Mưa (Brier skill so với trung bình NWP thô) |
+| Nguồn | Nhiệt độ (CRPS skill) | Mưa (Brier skill) |
 |---|---|---|
-| Bộ trộn | **+0,25 đến +0,63** | **+0,10 đến +0,57** |
+| **Bộ trộn** | **+0,25 đến +0,63** | **+0,10 đến +0,57** |
 | ECMWF IFS, mô hình NWP đơn lẻ tốt nhất tính trung bình (chỉ năm 2024) | −0,06 đến +0,36 | −0,71 đến +0,02 |
 | Chronos-Bolt (zero-shot) | −1,07 đến +0,35 | −0,67 đến +0,31 |
 
-Bộ trộn đứng đầu cả 20 ô thành phố × lead, và khoảng 80% của nó chứa 77–83% số ngày (đã hiệu chỉnh tốt). Kết quả
-còn sơ bộ: dự báo lưu trữ theo lead chỉ có từ 2021–2025, nên giai đoạn Design có nhiều mô hình còn ngắn cho tới khi
-có quyết định ở [#29](https://github.com/Yii-de/meteo-ml/issues/29).
+Bộ trộn đứng đầu cả 20 ô thành phố × lead, và khoảng 80% của nó chứa 77–83% số ngày. Kết quả còn sơ bộ: dự báo lưu
+trữ theo lead chỉ có từ 2021–2025, nên giai đoạn Design có nhiều mô hình còn ngắn cho tới khi có quyết định ở
+[#29](https://github.com/Yii-de/meteo-ml/issues/29).
 
-## Bắt đầu nhanh
+## Cài đặt
+
+Yêu cầu: Python 3.11–3.13 và Git. Không cần API key; dữ liệu lấy từ các API miễn phí của Open-Meteo.
 
 ```bash
-git clone https://github.com/Yii-de/meteo-ml.git && cd meteo-ml
+git clone https://github.com/Yii-de/meteo-ml.git
+cd meteo-ml
 python -m venv .venv && source .venv/bin/activate     # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-
-pytest                                                 # test offline (không gọi mạng)
-python -m meteo.pipeline --city hanoi --tf 1d --task rain
-streamlit run app.py                                   # trang dự báo và dashboard tại http://localhost:8501
+pytest                                                 # test offline, không gọi mạng
 ```
 
-Lần chạy đầu tải dữ liệu từ các API miễn phí của **Open-Meteo** (không cần API key) và lưu cache trong `data/`
-(không commit). Extra tùy chọn: `notebook` (EDA), `docs` (trang tài liệu: `mkdocs serve`).
+| Extra | Cài thêm | Dùng cho |
+|---|---|---|
+| `dev` | pytest, ruff, diff-cover | test và lint |
+| `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
+| `docs` | MkDocs Material, mkdocstrings, i18n | trang tài liệu: `mkdocs serve` |
+| `foundation` | PyTorch, chronos-forecasting | nguồn Chronos-Bolt (CPU là đủ; sau PR #40) |
+
+## Sử dụng
+
+```bash
+# Nhánh Machine Learning trên ERA5 (chỉ giai đoạn Design)
+python -m meteo.data --all                              # tải và cache ERA5 vào data/
+python -m meteo.pipeline --city hanoi --tf 1d --task rain
+python -m meteo.pipeline --all
+
+# Ứng dụng
+streamlit run app.py                                    # http://localhost:8501
+
+# Benchmark và bộ trộn (sau PR #40)
+python -m meteo.nwp_archive --all                       # dự báo NWP / AI lưu trữ theo lead
+python -m meteo.blend --all --foundation                # bảng xếp hạng -> results/blend_leaderboard_design.csv
+```
+
+Mọi tùy chọn có trong [tra cứu dòng lệnh](https://yii-de.github.io/meteo-ml/vi/reference/cli/). Các thiết lập ảnh
+hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cửa sổ walk-forward) nằm trong `config.yaml`.
 
 ## Cách hoạt động
 
@@ -73,6 +111,10 @@ Lần chạy đầu tải dữ liệu từ các API miễn phí của **Open-Met
 | Kiểm định | `meteo.validation` | walk-forward có khoảng đệm `gap >= horizon`; Design (`< 2025-01-01`) và Holdout |
 | Đánh giá | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill score · Brier, PR-AUC, CSI · giá trị kinh tế cost-loss |
 | Dự báo live | `meteo.forecast` | mô hình học lại trên mọi ngày ERA5 đã công bố cộng các ngày gần nhất từ Open-Meteo forecast API |
+| Benchmark và bộ trộn | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | dự báo lưu trữ theo lead, Chronos-Bolt zero-shot, bộ trộn EMOS (PR #40) |
+
+Đọc [phương pháp](https://yii-de.github.io/meteo-ml/vi/explanation/methodology/) để biết luật đánh giá, và
+[khái niệm cho người mới](docs/explanation/concepts.vi.md) để có phần giới thiệu bằng lời thường.
 
 ## Cấu trúc thư mục
 
@@ -80,11 +122,18 @@ Lần chạy đầu tải dữ liệu từ các API miễn phí của **Open-Met
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis
 app.py, pages/ trang dự báo và dashboard kiểm chứng mô hình (Streamlit)
 notebooks/     EDA và phân tích lỗi
-docs/          trang tài liệu (MkDocs): phương pháp, contract, giấy phép, Giải thích tiếng Việt
+docs/          trang tài liệu (MkDocs, tiếng Anh và tiếng Việt): hướng dẫn, giải thích, tra cứu
 tests/         bộ test pytest (offline, dữ liệu giả)
-config.yaml    thành phố, horizon, ngưỡng mưa, holdout, cửa sổ walk-forward
+config.yaml    thành phố, horizon, ngưỡng mưa, Holdout, cửa sổ walk-forward
 .github/       workflow CI, docs, CodeQL và release; mẫu issue và PR
 ```
+
+## Lộ trình
+
+Kế hoạch và các việc đang mở được theo dõi ở [#39](https://github.com/Yii-de/meteo-ml/issues/39): quyết định Holdout
+của bộ trộn (#29), kiểm chứng ERA5 bằng trạm (#30), foundation model thứ hai (#31), hiệu chỉnh xác suất mưa (#32),
+trang bảng xếp hạng (#33), demo công khai (#34) và bản release `v1.0.0` (#36). Các thay đổi được ghi trong
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Đóng góp
 
@@ -92,15 +141,30 @@ Mọi đóng góp đều được chào đón: một nguồn dự báo mới, b�
 gắn nhãn [good first issue](https://github.com/Yii-de/meteo-ml/labels/good%20first%20issue) hoặc
 [help wanted](https://github.com/Yii-de/meteo-ml/labels/help%20wanted), rồi đọc [CONTRIBUTING.vi.md](CONTRIBUTING.vi.md)
 (quy trình, cổng CI, luật phương pháp, release). Vui lòng tuân theo [Quy tắc ứng xử](CODE_OF_CONDUCT.vi.md) và báo vấn
-đề bảo mật một cách riêng tư ([SECURITY.vi.md](SECURITY.vi.md)). Các thay đổi được ghi trong [CHANGELOG.md](CHANGELOG.md).
+đề bảo mật một cách riêng tư ([SECURITY.vi.md](SECURITY.vi.md)).
+
+## Nhóm phát triển
+
+meteo-ml do một nhóm 5 sinh viên xây dựng: [@the-daonm](https://github.com/the-daonm),
+[@Yii-de](https://github.com/Yii-de), [@trungdatrung](https://github.com/trungdatrung) và
+[@hoangdai29](https://github.com/hoangdai29); mọi người đóng góp khác có trong
+[trang contributors](https://github.com/Yii-de/meteo-ml/graphs/contributors).
+
+## Lời cảm ơn
+
+- [Open-Meteo](https://open-meteo.com/) vì các API thời tiết, tái phân tích và dự báo lưu trữ miễn phí.
+- Copernicus Climate Change Service và ECMWF vì ERA5, cùng các cơ quan khí tượng và nhóm nghiên cứu đứng sau các mô
+  hình NWP và AI (ECMWF, NOAA, DWD, JMA, UK Met Office, Environment and Climate Change Canada, Google DeepMind).
+- Amazon Science vì Chronos-Bolt, và Gneiting và cộng sự (2005) vì EMOS.
 
 ## Trích dẫn
 
 Nếu bạn dùng meteo-ml hoặc kết quả benchmark, hãy trích dẫn theo [CITATION.cff](CITATION.cff) (GitHub có nút
 "Cite this repository").
 
-## Giấy phép và ghi nguồn dữ liệu
+## Giấy phép
 
 Code được phát hành theo [giấy phép MIT](LICENSE). Dữ liệu thời tiết từ [Open-Meteo.com](https://open-meteo.com/)
 (CC BY 4.0; API miễn phí chỉ dùng phi thương mại), gồm dữ liệu tái phân tích ERA5 của Copernicus Climate Change
-Service. Giấy phép của mọi thư viện, nguồn dữ liệu và mô hình được liệt kê trong [docs/reference/licenses.vi.md](docs/reference/licenses.vi.md).
+Service. Giấy phép của mọi thư viện, nguồn dữ liệu và mô hình được liệt kê trong
+[docs/reference/licenses.vi.md](docs/reference/licenses.vi.md).
