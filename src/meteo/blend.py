@@ -184,6 +184,52 @@ def spread_factor(z: pd.Series, issued: pd.Timestamp, min_days: int = MIN_RECAL_
     return float(np.clip(np.sqrt(np.mean(past.to_numpy() ** 2)), 0.5, 3.0))
 
 
+@dataclass
+class BlendFit:
+    """A fitted blend for one lead time: EMOS for temperature, logistic regression for rain, and its inputs."""
+
+    models: list[str]
+    climatology: Climatology
+    emos: Emos
+    logit: LogisticRegression | None
+    threshold: float
+
+
+def fit_blend(
+    train: pd.DataFrame, weather: pd.DataFrame, models: list[str], climatology_before: pd.Timestamp, threshold: float
+) -> BlendFit | None:
+    """Fit the blend on `train` rows (a `source_table` slice); None when no model covers enough of them.
+
+    Climatology uses ERA5 days strictly before `climatology_before`; models forecasting less than
+    `MIN_MODEL_COVERAGE` of the training days are left out.
+    """
+    clim = Climatology.fit(weather, climatology_before, threshold)
+    used = [m for m in models if train[f"{m}_temp"].notna().mean() >= MIN_MODEL_COVERAGE]
+    if not used:
+        return None
+    train = train[train[[f"{m}_temp" for m in used]].notna().any(axis=1) & train["persistence_temp"].notna()]
+    if train.empty:
+        return None
+    xt, st, xr = _features(train, used, clim, threshold)
+    emos = Emos.fit(xt, st, train["obs_temp"].to_numpy())
+    wet = (train["obs_precip"] > threshold).astype(int).to_numpy()
+    logit = LogisticRegression(C=1.0, max_iter=1000).fit(xr, wet) if len(set(wet)) == 2 else None
+    return BlendFit(used, clim, emos, logit, threshold)
+
+
+def usable_rows(fit: BlendFit, rows: pd.DataFrame) -> pd.DataFrame:
+    """The rows the fitted blend can forecast: at least one of its models and Persistence are present."""
+    return rows[rows[[f"{m}_temp" for m in fit.models]].notna().any(axis=1) & rows["persistence_temp"].notna()]
+
+
+def predict_blend(fit: BlendFit, rows: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Mean and (raw, not recalibrated) standard deviation of temperature, and the rain probability."""
+    xt, st, xr = _features(rows, fit.models, fit.climatology, fit.threshold)
+    mu, sigma = fit.emos.predict(xt, st)
+    rain = fit.logit.predict_proba(xr)[:, 1] if fit.logit is not None else fit.climatology.rain(rows.index)
+    return mu, sigma, rain
+
+
 def walk_forward_blend(
     table: pd.DataFrame,
     weather: pd.DataFrame,
@@ -216,21 +262,14 @@ def walk_forward_blend(
             train_idx = train_idx[-window:]
         train, test = table.iloc[train_idx], table.iloc[test_idx]
         # Climatology may use every ERA5 day observed before the first test day minus the lead time.
-        clim = Climatology.fit(weather, test.index[0] - pd.Timedelta(days=horizon - 1), threshold)
-        used = [m for m in models if train[f"{m}_temp"].notna().mean() >= MIN_MODEL_COVERAGE]
-        if not used:
+        fit = fit_blend(train, weather, models, test.index[0] - pd.Timedelta(days=horizon - 1), threshold)
+        if fit is None:
             continue
-        train = train[train[[f"{m}_temp" for m in used]].notna().any(axis=1) & train["persistence_temp"].notna()]
-        test = test[test[[f"{m}_temp" for m in used]].notna().any(axis=1) & test["persistence_temp"].notna()]
-        if train.empty or test.empty:
+        used, clim = fit.models, fit.climatology
+        test = usable_rows(fit, test)
+        if test.empty:
             continue
-        xt, st, xr = _features(train, used, clim, threshold)
-        emos = Emos.fit(xt, st, train["obs_temp"].to_numpy())
-        wet = (train["obs_precip"] > threshold).astype(int).to_numpy()
-        logit = LogisticRegression(C=1.0, max_iter=1000).fit(xr, wet) if len(set(wet)) == 2 else None
-
-        xt, st, xr = _features(test, used, clim, threshold)
-        mu, sigma = emos.predict(xt, st)
+        mu, sigma, rain_prob = predict_blend(fit, test)
         # Days observed by the end of the first issue day of this fold, i.e. target days <= first test day - lead.
         factor = spread_factor(z_history, test.index[0] - pd.Timedelta(days=horizon)) if recalibrate else 1.0
         raw_z = pd.Series((test["obs_temp"].to_numpy() - mu) / sigma, index=test.index)
@@ -253,7 +292,7 @@ def walk_forward_blend(
         out["blend_temp"] = mu
         out["blend_sigma"] = sigma * factor
         out["blend_spread_factor"] = factor
-        out["blend_rain"] = logit.predict_proba(xr)[:, 1] if logit is not None else clim.rain(test.index)
+        out["blend_rain"] = rain_prob
         rows.append(out)
     if not rows:
         return pd.DataFrame()
