@@ -41,11 +41,41 @@ results.
 Scores: MAE, RMSE, bias and the skill score `1 - MSE / MSE_reference` for temperature; Brier score, Brier skill,
 PR-AUC, CSI and the cost-loss economic value for rain.
 
-## The multi-model blend (in progress)
+## Forecast sources and lead time
 
-The benchmark adds archived forecasts of physics-based and AI weather models by lead time, and a zero-shot
-time-series foundation model, as sources. A rolling-window EMOS blend (a Gaussian whose mean is a linear mix of the
-sources and whose spread grows with their disagreement, fitted by minimum CRPS) turns them into one probabilistic
-temperature forecast, and a logistic model into a rain probability. Its headline reference is the raw mean of the NWP
-models, scored on the same days. See [Add a forecast source](benchmark.md) and
-[pull request #40](https://github.com/Yii-de/meteo-ml/pull/40).
+A forecast for target day `D` at lead `N` (1-5 days) is issued at the end of day `D - N` and may only use what was
+known then. Archived NWP forecasts are read per lead from Open-Meteo's Previous Runs API (the run made `N` days
+before); a zero-shot foundation model gets a context that ends on `D - N`. Every source has a tamper test on the
+issue day.
+
+| Family | Sources | Run by |
+|---|---|---|
+| Physics-based NWP | ECMWF IFS, NOAA GFS, DWD ICON, JMA GSM, UK Met Office, Canada GEM | national weather services, read through Open-Meteo |
+| AI weather models | ECMWF AIFS, GraphCast (GFS) | ECMWF and NOAA, read through Open-Meteo |
+| Time-series foundation model | Chronos-Bolt | run here on CPU, zero-shot |
+
+## The multi-model blend
+
+The blend ([pull request #40](https://github.com/Yii-de/meteo-ml/pull/40)) turns the sources into one probabilistic
+forecast, refit every 30 days on a rolling 180-day window:
+
+- **Temperature: EMOS** (Gneiting et al., 2005). A Gaussian whose mean is a linear mix of the sources, Persistence
+  and Climatology, and whose variance grows with the spread between the models. Parameters minimise the CRPS.
+- **Spread recalibration.** Fitted on its own training days, EMOS underestimates its error on new days: its 80%
+  interval held only about 70% of days. Before each refit, the spread is stretched by the root-mean-square
+  standardised error of the blend's earlier out-of-sample forecasts, using only days observed by the issue day.
+- **Rain: logistic regression** on the models' rain amounts, the share of models forecasting rain, Persistence and
+  the climatological rain frequency.
+
+The headline reference is `nwp_mean`, the equal-weight mean of the NWP and AI models: the forecast anyone already
+gets for free. Skill against it is computed on the same days as the source being scored, and the leaderboard ranks
+by that skill. Persistence and Climatology stay in every table.
+
+| Score | Meaning |
+|---|---|
+| CRPS | error of the whole forecast distribution, in °C (equal to the absolute error for a single value) |
+| `crps_skill` | `1 - CRPS / CRPS(nwp_mean)` on the same days |
+| `cover80` | share of days inside the 80% interval, about 0.80 when calibrated |
+| Brier, `bss` | rain probability error, and its skill against `nwp_mean` |
+
+See [Add a forecast source](benchmark.md) to put a model on the leaderboard.
