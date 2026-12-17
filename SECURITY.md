@@ -1,3 +1,5 @@
+**English** · [Tiếng Việt](SECURITY.vi.md)
+
 # Security policy
 
 ## Supported versions

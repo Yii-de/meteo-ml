@@ -1,3 +1,5 @@
+**English** · [Tiếng Việt](CODE_OF_CONDUCT.vi.md)
+
 # Contributor Covenant Code of Conduct
 
 ## Our Pledge
