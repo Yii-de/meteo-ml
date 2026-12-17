@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a meteo-ml pull request as the Tech Lead (primary reviewer) and score it with the ai_proof rubric (0-100, pass only if > 95). Use when asked to review, check, approve or score a PR in this repo, e.g. "review PR #12", "check xem PR của TV3 ok chưa".
+description: Review a meteo-ml pull request as the Tech Lead (primary reviewer) and score it with the ai_proof rubric (0-100, pass only if > 95). Use when asked to review, check, approve or score a PR in this repo, e.g. "review PR #12", "check xem PR này ok chưa".
 ---
 
 # Review a meteo-ml pull request (ai_proof gate)

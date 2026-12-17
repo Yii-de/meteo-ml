@@ -1,17 +1,20 @@
 [project]
 name = "meteo-ml"
 version = "0.1.0"
-description = "Weather forecasting (temperature & rain probability) with causal ML and walk-forward validation"
+description = "Causal weather forecasting and an open benchmark of NWP, AI and ML forecasts for Vietnamese cities"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-keywords = ["weather", "forecasting", "meteorology", "machine-learning", "walk-forward", "lightgbm"]
+keywords = ["weather", "forecasting", "meteorology", "machine-learning", "walk-forward", "nwp", "emos", "benchmark", "vietnam"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Atmospheric Science",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
@@ -23,14 +26,22 @@ dependencies = [
     "lightgbm",
     "streamlit",
     "plotly",
+    "fastapi",
+    "uvicorn",
     "pyarrow",
     "pyyaml",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Yii-de/meteo-ml"
+Documentation = "https://yii-de.github.io/meteo-ml/"
+Issues = "https://github.com/Yii-de/meteo-ml/issues"
+Changelog = "https://github.com/Yii-de/meteo-ml/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6"]
+dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6", "httpx"]
 notebook = ["jupyter", "matplotlib", "tabulate"]
-docs = ["mkdocs-material", "mkdocstrings[python]"]
+docs = ["mkdocs-material", "mkdocstrings[python]", "mkdocs-static-i18n"]
 # Zero-shot time-series foundation model for meteo.foundation (CPU is enough; PyTorch is large).
 foundation = ["torch", "chronos-forecasting"]
 
@@ -54,7 +65,7 @@ relative_files = true
 
 [tool.coverage.report]
 # Ratchet: raise this as coverage grows; never lower it. Changed lines are held to 90% by diff-cover in CI.
-fail_under = 75
+fail_under = 95
 show_missing = true
 skip_covered = true
 
