@@ -85,7 +85,7 @@ pytest                                                 # offline tests, no netwo
 | `dev` | pytest, ruff, diff-cover | tests and linting |
 | `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
 | `docs` | MkDocs Material, mkdocstrings, i18n | the documentation site: `mkdocs serve` |
-| `foundation` | PyTorch, chronos-forecasting | the Chronos-Bolt source (CPU is enough; after PR #40) |
+| `foundation` | PyTorch, chronos-forecasting | the Chronos-Bolt source (CPU is enough) |
 
 ## Usage
 
@@ -100,7 +100,7 @@ uvicorn meteo.api:app --reload                          # web app at http://127.
 streamlit run app.py                                    # Streamlit version at http://localhost:8501
 docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 
-# Benchmark and blend (after PR #40)
+# Benchmark and blend
 python -m meteo.nwp_archive --all                       # archived NWP / AI forecasts by lead time
 python -m meteo.blend --all --foundation                # leaderboard -> results/blend_leaderboard_design.csv
 ```
@@ -120,7 +120,7 @@ that change results (cities, horizons, rain threshold, holdout, walk-forward win
 | Evaluation | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill scores · Brier, PR-AUC, CSI · cost-loss economic value |
 | Live forecast | `meteo.forecast` | models retrained on all published ERA5 days; ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5 (#23) |
 | Places and NWP | `meteo.locations`, `meteo.nwp` | any place through Open-Meteo geocoding; current, hourly and daily NWP and air quality for the forecast page |
-| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend (PR #40) |
+| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend |
 
 Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/) for the evaluation rules, and
 [concepts for newcomers](https://yii-de.github.io/meteo-ml/explanation/concepts/) for a plain-language introduction.

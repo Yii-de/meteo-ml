@@ -56,7 +56,7 @@ issue day.
 
 ## The multi-model blend
 
-The blend ([pull request #40](https://github.com/Yii-de/meteo-ml/pull/40)) turns the sources into one probabilistic
+The blend (`meteo.blend`) turns the sources into one probabilistic
 forecast, refit every 30 days on a rolling 180-day window:
 
 - **Temperature: EMOS** (Gneiting et al., 2005). A Gaussian whose mean is a linear mix of the sources, Persistence

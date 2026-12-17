@@ -18,7 +18,7 @@ Dự án có hai nhánh chạy song song:
 | Nhánh | Ý tưởng | Module |
 |---|---|---|
 | ML trên ERA5 | tự học từ lịch sử thời tiết đã quan trắc (LightGBM, Ridge/Logistic) | `features`, `models`, `validation`, `pipeline` |
-| Benchmark + bộ trộn | chấm điểm các mô hình dự báo có sẵn trên thế giới, rồi trộn chúng | `nwp_archive`, `foundation`, `blend` (PR #40) |
+| Benchmark + bộ trộn | chấm điểm các mô hình dự báo có sẵn trên thế giới, rồi trộn chúng | `nwp_archive`, `foundation`, `blend` |
 
 Nhánh thứ hai là hướng chính hiện nay (roadmap #39), vì một mô hình ML nhỏ học từ lịch sử một điểm khó thắng được
 các mô hình vật lý toàn cầu chạy trên siêu máy tính. Trộn và hiệu chỉnh chúng cho từng địa phương thì làm được, và
