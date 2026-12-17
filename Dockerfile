@@ -7,9 +7,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm 
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE config.yaml ./
 COPY src ./src
-COPY web ./web
 # Editable install: the package finds config.yaml, web/ and data/ relative to the repository root.
 RUN pip install --no-cache-dir -e .
+# Static pages last, so editing them does not re-run the install layer.
+COPY web ./web
 
 EXPOSE 8000
 CMD ["uvicorn", "meteo.api:app", "--host", "0.0.0.0", "--port", "8000"]
