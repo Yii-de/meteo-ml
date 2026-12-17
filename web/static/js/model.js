@@ -119,8 +119,9 @@ function render(d) {
     `<div class="kpi"><div class="k">${label}</div><div class="v">${value}</div><div class="d${up ? " up" : ""}">${delta}</div></div>`;
   const kpis = KPIS[d.task].map(([key, label, f]) => {
     const v = chosen[key];
-    const best = bases.length ? (COLUMNS[key][3] === "min" ? Math.min(...bases.map((b) => b[key])) : Math.max(...bases.map((b) => b[key]))) : null;
-    const better = best != null && (COLUMNS[key][3] === "min" ? v < best : v > best);
+    const vals = bases.map((b) => b[key]).filter((x) => x != null);
+    const best = vals.length ? (COLUMNS[key][3] === "min" ? Math.min(...vals) : Math.max(...vals)) : null;
+    const better = v != null && best != null && (COLUMNS[key][3] === "min" ? v < best : v > best);
     const delta = best == null ? "" : `${better ? "▲ tốt hơn" : "▼ kém hơn"} baseline tốt nhất (${f(best)})`;
     return kpi(label, f(v), delta, better);
   });
