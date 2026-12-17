@@ -244,3 +244,10 @@ def test_recalibration_widens_an_overconfident_blend():
     assert abs(cover_fixed - 0.8) < abs(cover_raw - 0.8)
     assert (fixed.loc[later, "blend_spread_factor"] > 1).all()
     pd.testing.assert_series_equal(raw["blend_temp"], fixed["blend_temp"])
+
+
+def test_blend_settings_fall_back_to_config_only_when_unset():
+    cfg = {"blend": {"train_min": 400, "window": 180}}
+    assert bl.blend_settings(cfg) == (400, 180)
+    assert bl.blend_settings(cfg, train_min=200, window=0) == (200, 0)  # 0 is a value, not "unset"
+    assert bl.blend_settings({}) == (365, None)
