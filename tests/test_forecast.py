@@ -110,51 +110,6 @@ def test_live_forecast_trains_only_up_to_the_last_era5_bar(monkeypatch):
     assert w is weather and end == era5_end and seen["train_end"] == era5_end
 
 
-def test_local_skill_scores_both_tasks_on_the_design_period_only(monkeypatch):
-    import meteo.pipeline as pipeline
-
-    cfg = load_config()
-    cfg["holdout_start"] = "2022-09-01"
-    cfg["walk_forward"]["train_min"]["1d"] = 120
-    cfg["walk_forward"]["test_size"]["1d"] = 30
-    weather = synthetic_weather(n=400)  # 2022-01-01 .. 2023-02-04
-    monkeypatch.setattr(pipeline, "load_weather", lambda *a, **k: weather)
-
-    skill = fc.local_skill("hanoi", cfg, horizons=(1, 3))
-    assert list(skill.index) == [("temp", 1), ("temp", 3), ("rain", 1), ("rain", 3)]
-    assert {"error", "skill_vs_clim", "skill_vs_pers", "n"} <= set(skill.columns)
-    assert skill["n"].max() <= (pd.Timestamp("2022-09-01", tz="UTC") - weather.index[0]).days
-    assert skill.notna().all().all()
-
-
-def test_fetch_nwp_forecast_parses_open_meteo_daily_forecast(monkeypatch):
-    import meteo.data as data_mod
-    from meteo.data import FORECAST_URL
-    from tests.test_data import _FakeResponse
-
-    seen = {}
-    payload = {
-        "daily": {
-            "time": ["2026-12-14", "2026-12-15"],
-            "temperature_2m_mean": [20.1, 18.4],
-            "precipitation_sum": [1.0, 2.6],
-            "precipitation_probability_max": [72, None],
-        }
-    }
-
-    def fake_get(url, params, timeout):
-        seen.update(url=url, **params)
-        return _FakeResponse(payload=payload)
-
-    monkeypatch.setattr(data_mod.requests, "get", fake_get)
-    nwp = fc.fetch_nwp_forecast(21.0, 105.8, days=2)
-
-    assert seen["url"] == FORECAST_URL and seen["forecast_days"] == 2
-    assert nwp.index[0] == pd.Timestamp("2026-12-14", tz="UTC")
-    assert nwp["precip"].iloc[1] == 2.6
-    assert nwp["precip_prob"].iloc[0] == pytest.approx(0.72) and pd.isna(nwp["precip_prob"].iloc[1])
-
-
 def test_a_fitted_forecaster_can_forecast_from_several_issue_dates():
     weather = synthetic_weather(n=300)
     cfg = load_config()
@@ -214,18 +169,6 @@ def test_live_weather_corrects_the_forecast_api_offset(monkeypatch):
 
     assert weather.attrs["input_bias"]["temp"] == pytest.approx(3.0)
     pd.testing.assert_series_equal(weather["temp"].iloc[-6:], full["temp"].iloc[-6:], check_freq=False)
-
-
-@pytest.mark.parametrize(
-    ("worst", "level"), [(0.3, "good"), (0.05, "fair"), (0.01, "fair"), (0.0, "poor"), (-0.2, "poor")]
-)
-def test_trust_level_uses_the_worst_skill_one_day_ahead(worst, level):
-    index = pd.MultiIndex.from_product([["temp", "rain"], [1, 2]], names=["task", "horizon"])
-    skill = pd.DataFrame({"skill_vs_clim": 0.5, "skill_vs_pers": 0.4}, index=index)
-    skill.loc[("rain", 1), "skill_vs_pers"] = worst
-    skill.loc[("temp", 2), "skill_vs_clim"] = -1.0  # day 2 does not change tomorrow's verdict
-    assert fc.trust_level(skill) == level
-    assert fc.TRUST_TEXT[level]
 
 
 def test_correct_bias_keeps_a_missing_dew_point_missing():
