@@ -1,0 +1,6 @@
+# One identity per person for `git shortlog -sn` and other git statistics.
+# Format: Proper Name <proper@email> [Commit Name] <commit@email>
+the-daonm <144655574+the-daonm@users.noreply.github.com> <daobilionusd@gmail.com>
+Yii-de <totuanhuy24082005@gmail.com>
+Yii-de <totuanhuy24082005@gmail.com> To Huy <totuanhuy24082005@gmail.com>
+trungdatrung <trungkj2k5@gmail.com> <trungpham.cyber@gmail.com>
