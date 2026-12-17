@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) (see "Releases" in `CONTRIBUTING.md`).
+
+## [Unreleased]
+
+The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
+
+### Added
+
+- Weather forecast page for end users: current conditions, hourly and 7-day outlook and the project's ML forecast
+  with its local skill (#21).
+- Seasonal error analysis, reliability diagram, cost-loss curve and a Vietnamese explainer (`docs/GIAI-THICH.md`)
+  in the dashboard (#19).
+- Persistence baseline in the pipeline next to Climatology, and `prob_threshold: auto` tuned per fold on the
+  train tail (#18).
+- Auto threshold, sliding walk-forward windows, skill scores against both baselines and the cost-loss
+  curve (#16).
+- Seasonal error analysis and reliability bins in `meteo.analysis` (#15).
+- Causal weather features, cross-city features and the EDA notebook (#8), re-run on ERA5 seamless (#17).
+- Chunked Open-Meteo loader with retries, Design/Holdout split and the batch pipeline (#9).
+- Rain probability calibration (Platt / isotonic), off by default (#27).
+- Claude Code skills for contributing and for the ai_proof review gate (#13).
+
+### Changed
+
+- Climatology baseline averages a ±15 day circular window; LightGBM for rain uses shallower trees (#27).
+- Module ownership and shared-file rules in `CONTRIBUTING.md` (#11).
+
+### Fixed
+
+- Rain CSI and accuracy use each fold's own threshold instead of one global threshold (#18).
+
+### Infrastructure
+
+- Open-source standards: code of conduct, security policy, issue templates, changelog and release workflow, licence
+  table with a CI licence check, MkDocs documentation site, Dependabot, pre-commit, CodeQL, citation metadata and a
+  95% coverage gate (#41).
+- CI with offline tests (`pytest-socket`), Python 3.11–3.13, coverage gates on all code and on changed lines,
+  and repository hygiene checks (#14).
+
+[Unreleased]: https://github.com/Yii-de/meteo-ml/commits/main
