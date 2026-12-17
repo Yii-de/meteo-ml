@@ -159,8 +159,8 @@ def test_nwp_mean_averages_only_the_ensemble_and_skips_missing_rain(setup):
 
 
 def test_leaderboard_ranks_sources_within_each_city_and_horizon():
-    a = pd.DataFrame({"crps": [0.5, 0.9, 0.7]}, index=pd.Index(["blend", "persistence", "gfs"], name="source"))
-    b = pd.DataFrame({"crps": [1.2, 1.0]}, index=pd.Index(["blend", "gfs"], name="source"))
+    a = pd.DataFrame({"n": 1, "crps": [0.5, 0.9, 0.7]}, index=pd.Index(["blend", "persistence", "gfs"], name="source"))
+    b = pd.DataFrame({"n": 1, "crps": [1.2, 1.0]}, index=pd.Index(["blend", "gfs"], name="source"))
     board = bl.leaderboard({("hanoi", 1): a, ("hanoi", 3): b})
     assert board[["city", "horizon", "source", "rank"]].values.tolist() == [
         ["hanoi", 1, "blend", 1],
@@ -200,3 +200,9 @@ def test_blend_design_extends_past_the_era5_holdout_only_after_its_release(blend
     end, reason = bl.blend_design_end(cfg)
     assert end == pd.Timestamp(expected, tz="UTC")
     assert ("not released" in reason) == (expected == "2025-01-01" and "holdout_start" in blend)
+
+
+def test_leaderboard_leaves_out_sources_without_forecasts():
+    table = pd.DataFrame({"n": [300, 0], "crps": [0.5, np.nan]}, index=pd.Index(["blend", "ecmwf_aifs"], name="source"))
+    board = bl.leaderboard({("hanoi", 1): table})
+    assert board["source"].tolist() == ["blend"] and board["rank"].tolist() == [1]
