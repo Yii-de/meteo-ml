@@ -1,4 +1,4 @@
-"""Model-evaluation helpers shared by the Streamlit dashboard and the web API (owned by Member 5)."""
+"""Model-evaluation helpers for the model check page of the web app (owned by Member 5)."""
 
 from __future__ import annotations
 
