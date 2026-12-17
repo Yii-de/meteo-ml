@@ -39,6 +39,7 @@ nav:
       - Methodology: explanation/methodology.md
       - Concepts for newcomers: explanation/concepts.md
   - Reference:
+      - Command line: reference/cli.md
       - Python API: reference/api.md
       - Module contracts: CONTRACTS.md
       - Licences: reference/licenses.md
