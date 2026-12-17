@@ -20,7 +20,7 @@ forecast is.
 | Contribute code, docs or experiments | [Contributing](contributing.md) |
 | Interfaces between modules | [Module contracts](CONTRACTS.md) |
 | Licences of code, data and models | [Licences](LICENSES.md) |
-| Người mới, đọc bằng tiếng Việt | [Giải thích](GIAI-THICH.md) |
+| Người mới, đọc bằng tiếng Việt | [Giải thích](GIAI-THICH.md) · [README tiếng Việt](https://github.com/Yii-de/meteo-ml/blob/main/README.vi.md) |
 
 The code is released under the MIT License. Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0;
 the free API is for non-commercial use), including ERA5 reanalysis from the Copernicus Climate Change Service.
