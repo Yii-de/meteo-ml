@@ -10,6 +10,12 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Added
 
+- Open forecast benchmark and blend: archived NWP and AI-model forecasts by lead time (`meteo.nwp_archive`), zero-shot
+  Chronos-Bolt (`meteo.foundation`, optional extra `[foundation]`) and a rolling-window EMOS blend with calibrated
+  spread and a logistic rain blend, scored against the raw NWP mean (`meteo.blend`, leaderboard CLI) (#40,
+  experiment #45).
+- The blend's own holdout (`blend.holdout_start`) behind `holdout_released`, and the forecast source and blend
+  contracts in `docs/CONTRACTS.md` (#40, decided in #29).
 - Web app (FastAPI + HTML/JS) with the forecast and model verification pages, a JSON API and a Dockerfile (#26).
 - Forecast for any place (search), a forecast page laid out like a weather website with Open-Meteo NWP and air
   quality, and the model's skill at each place and horizon (#24).
