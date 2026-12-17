@@ -36,7 +36,9 @@ python -m meteo.blend --all --foundation               # leaderboard -> results/
 ## Run the apps
 
 ```bash
-streamlit run app.py                                   # forecast page and model verification dashboard
+uvicorn meteo.api:app --reload                         # web app at http://127.0.0.1:8000 (API docs at /api/docs)
+streamlit run app.py                                   # Streamlit version at http://localhost:8501
+docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 ```
 
 ## Optional extras
