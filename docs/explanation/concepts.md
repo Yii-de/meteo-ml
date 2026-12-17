@@ -17,7 +17,7 @@ It has two tracks:
 | Track | Idea | Modules |
 |---|---|---|
 | ML on ERA5 | learn from the observed weather history (LightGBM, Ridge / logistic regression) | `features`, `models`, `validation`, `pipeline` |
-| Benchmark and blend | score existing forecast models from around the world, then blend them | `nwp_archive`, `foundation`, `blend` (PR #40) |
+| Benchmark and blend | score existing forecast models from around the world, then blend them | `nwp_archive`, `foundation`, `blend` |
 
 The second track is the main direction now (roadmap #39): a small ML model trained on one place's history rarely
 beats global physics models run on supercomputers, but blending and correcting them for each place does work, and is

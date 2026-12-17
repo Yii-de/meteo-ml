@@ -85,7 +85,7 @@ diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
 4. **Luôn so với Persistence và Climatology** (Skill Score > 0 quan trọng hơn độ chính xác thô).
 5. **Báo cả kết quả âm**: ghi lại đã thử bao nhiêu cấu hình trên giai đoạn Design.
 6. **Nguồn dự báo phải causal theo lead.** Dự báo cho ngày `D` ở lead `N` chỉ dùng dữ liệu tới hết ngày `D - N`, được
-   kiểm tra bằng test tamper theo ngày phát hành (các module benchmark, PR #40).
+   kiểm tra bằng test tamper theo ngày phát hành (các module benchmark).
 7. **Bộ trộn phải thắng trung bình NWP thô.** Kết quả benchmark đưa skill so với `nwp_mean` (tính trên cùng ngày) lên
    đầu, và vẫn báo Persistence, Climatology.
 

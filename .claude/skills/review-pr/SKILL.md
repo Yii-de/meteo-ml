@@ -30,9 +30,11 @@ ruff check . && ruff format --check .
 pytest -q
 ```
 
-If the PR changes data, features, models, validation or pipeline, also run one real smoke test on the design
-period, e.g. `python -m meteo.pipeline --city hanoi --tf 1d --task rain` (and `--tf 1h` if hourly code changed).
-Never pass `--include-holdout` during a review.
+If the PR changes data, forecast sources, features, models, validation, the blend or the pipeline, also run one
+real smoke test on the Design period, e.g. `python -m meteo.blend --city hanoi --horizon 1` for sources and the
+blend, `python -m meteo.pipeline --city hanoi --tf 1d --task rain` (and `--tf 1h` if hourly code changed) for the
+ERA5-only track. A `--foundation` run needs `pip install -e ".[foundation]"`. Never pass `--include-holdout`
+during a review.
 
 ## 3. Check
 
@@ -44,8 +46,16 @@ Go through every item; each finding needs a file:line and a concrete failure sce
   - Every new feature family has a tamper-the-future test like `test_features_do_not_use_future_data`.
   - Holdout (`>= holdout_start`) is never used for selection; calibration and threshold tuning fit only on the tail of each training fold, through the shared helper in `validation.py`.
   - `gap >= horizon`; Climatology statistics come only from the training fold.
-  - Results compare against **both** Persistence and Climatology.
-- **Tests**: new behaviour is covered; tests are offline (mock `requests.get`, use `tests/helpers.py`).
+  - **Forecast sources** (`nwp_archive`, `foundation`, see the `add-forecast-source` skill): row `D`, column
+    `*_d{N}` uses only data up to the issue day `D - N`, with a lead-time tamper test; partial days are `NaN`.
+  - **Blend**: EMOS/logistic and Climatology are fitted only on days before the test fold; `nwp_mean` averages
+    only NWP/AI models; skills against `nwp_mean` are computed on the same days.
+  - Results compare against **both** Persistence and Climatology (contract), and blend work also against
+    `nwp_mean` (the headline reference). Source coverage (first day, `n`) is stated next to its scores.
+- **Tests**: new behaviour is covered; tests are offline (mock `_get_json_with_retry`, use `tests/helpers.py`,
+  pass a fake `Predictor`); no test downloads model weights.
+- **Licences**: a new data source or model weights has its licence in the licence table (#38); non-commercial
+  weights are flagged before they reach the public demo.
 - **Contracts & ownership**: signatures and schemas match `docs/CONTRACTS.md`; contract changes are backward compatible or agreed by all 5; the PR only touches files its author owns (see `CONTRIBUTING.md`), or explains why.
 - **Process**: one purpose per commit, imperative subject <= 72 chars, `Closes #N` in the body, no `data/`, `results/`, secrets or large binaries committed.
 
@@ -56,7 +66,7 @@ Start every category at its maximum and deduct. Show the arithmetic.
 | Category | Max | Deductions |
 |---|---|---|
 | Correctness | 30 | -10 per blocking bug, -3 per minor bug |
-| Methodology / leakage | 25 | -25 for any look-ahead or holdout use; -5 per missing baseline or unguarded split |
+| Methodology / leakage | 25 | -25 for any look-ahead (features or lead time) or holdout use; -5 per missing baseline, missing `nwp_mean` comparison or unguarded split |
 | Tests | 15 | -5 per untested behaviour; -10 if a test hits the network |
 | Contracts & ownership | 10 | -5 per breaking or undocumented contract change; -2 per unexplained edit to another member's file |
 | Process & commits | 10 | -2 per mixed-purpose commit or bad message; -5 if data/results/secrets are committed |
@@ -68,7 +78,8 @@ Nits (style, naming, wording) cost 0-1 point each; do not inflate them.
 
 ## 5. Report
 
-Write the review in **Vietnamese** with correct technical terms (keep identifiers and standard English terms such as
+Write the review in **Vietnamese**, addressing the author as "bạn" and yourself as "tôi" (the team is the same age;
+never "em" / "anh"), with correct technical terms (keep identifiers and standard English terms such as
 look-ahead, breaking change, keyword-only as-is; do not translate them word for word). Structure:
 
 ```markdown

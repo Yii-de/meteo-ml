@@ -24,8 +24,6 @@ file `*_meta.json` (cấu hình, các fold, commit git) vào `results/`. Giai đ
 
 ## Chạy benchmark và bộ trộn
 
-Có sau khi [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40) được merge:
-
 ```bash
 python -m meteo.nwp_archive --all                      # dự báo NWP / AI lưu trữ theo lead, cache trong data/
 pip install -e ".[foundation]"                         # tùy chọn: PyTorch + Chronos-Bolt, CPU là đủ

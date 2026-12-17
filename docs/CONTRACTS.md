@@ -57,11 +57,48 @@ ERA5 trễ khoảng 5 ngày; các bar cuối chưa công bố bị cắt bỏ. C
   - `WalkForwardResult.predictions` có index thời gian và cột: `y_true`, `y_pred`, `fold` (thêm `proba` nếu `task == "rain"`).
   - Bắt buộc `gap >= horizon` để tránh nhãn chồng lấn rò rỉ giữa train và test.
 - Mọi model đều được so sánh với `Climatology` và `Persistence` qua **Skill Score** (nhiệt độ) hoặc **Brier Skill Score / CSI / PR-AUC / Economic Value** (mưa).
+  Với nhánh blend (§6), hai baseline này vẫn bắt buộc có trong bảng, nhưng **tham chiếu chính là `nwp_mean`**.
 
-## 5. Nhánh gợi ý cho Chặng 2 (5 người)
+## 5. Forecast Source Contract (`meteo.nwp_archive`, `meteo.foundation`)
 
-1. Người 1: `feat/openmeteo-retry-and-holdout-report` (bổ sung tách Design/Holdout trong `pipeline.py`, xử lý retry/chunk dài Open-Meteo).
-2. Người 2: `feat/weather-features-and-eda` (`notebooks/eda.ipynb`, bổ sung rolling/cross-city/interaction features trong `features.py`).
-3. Người 3: `feat/lightgbm-and-calibration` (tối ưu `lightgbm`, thêm probability calibration cho `rain`).
-4. Người 4: `feat/threshold-tuning-and-costloss` (tối ưu ngưỡng trên validation tail của train, hoàn thiện báo cáo Cost-Loss).
-5. Người 5: `feat/dashboard-and-docs` (biểu đồ lỗi theo mùa, calibration curve, Design vs Holdout trong `app.py`, hoàn thiện `docs/GIAI-THICH.md`).
+Mọi nguồn dự báo (NWP vật lý, mô hình AI, foundation model) trả về `pd.DataFrame` với:
+- **Index**: `pd.DatetimeIndex` theo ngày, tên `"time"`, UTC, sắp xếp tăng dần; mỗi dòng là **ngày mục tiêu** `D`.
+- **Columns**: `temp_d{N}` (nhiệt độ 2m trung bình ngày, °C) và `precip_d{N}` (tổng mưa ngày, mm) cho mọi `N` trong
+  `LEAD_DAYS = (1, 2, 3, 4, 5)`; `NaN` khi nguồn không có dự báo.
+- **Causal theo lead**: giá trị ở dòng `D`, cột `*_d{N}` chỉ dùng thông tin có tới **cuối ngày phát hành `D - N`**
+  (NWP lưu trữ: lần chạy `N` ngày trước, `*_previous_dayN`; mô hình chạy tại chỗ: context kết thúc ở `D - N`).
+  Mỗi nguồn mới phải có test "tamper" theo lead (xem skill `add-forecast-source`).
+- Ngày thiếu giờ nào thì để `NaN` cả ngày (không có trung bình/tổng của ngày thiếu).
+- Đăng ký: mô hình Open-Meteo trong `NWP_MODELS` (`kind` = `"physics"` | `"ai"`), mô hình chạy tại chỗ trong
+  `FOUNDATION_MODELS` (thư viện nặng chỉ nằm trong extra tùy chọn, ví dụ `[foundation]`). Cache: `data/nwp_*.parquet`,
+  `data/tsfm_*.parquet` (không commit).
+- Giấy phép dữ liệu/trọng số của nguồn được ghi trong bảng giấy phép (#38) trước khi dùng trên demo công khai.
+
+## 6. Blend & Benchmark Contract (`meteo.blend`)
+
+- `source_table(weather, sources, horizon)`: một dòng mỗi ngày mục tiêu với `obs_temp`, `obs_precip` (ERA5),
+  `persistence_*` (ERA5 của ngày `D - horizon`) và `{source}_temp`, `{source}_precip`.
+- `walk_forward_blend(...)`: walk-forward theo ngày, `gap >= horizon`, refit mỗi `test_size` ngày, cửa sổ train cuộn
+  `blend.window` ngày (mặc định trong `config.yaml`). Climatology (2 điều hòa năm) và mọi tham số EMOS/logistic chỉ
+  fit trên ngày **trước** fold test. Kết quả có `blend_temp`, `blend_sigma` (phân phối Gaussian) và `blend_rain`.
+- `nwp_mean` = trung bình đều các mô hình NWP/AI có dự báo hôm đó (không gồm foundation model): đây là dự báo người
+  dùng đã có miễn phí, nên là **tham chiếu chính**.
+- `score(...)`: `crps_skill` (nhiệt độ) và `bss` (mưa) so với `nwp_mean` **trên cùng các ngày**; kèm `mae`, `rmse`,
+  `bias`, `crps`, `cover80` (tỷ lệ ngày nằm trong khoảng 80% của blend, mong muốn ≈ 0,80), `brier`, `bss_vs_clim`.
+  Bảng luôn có `persistence` và `climatology` (§4) và số ngày `n` của từng nguồn.
+
+### Giai đoạn của blend (quyết định trong #29)
+
+| Giai đoạn | Khoảng thời gian | Dùng để |
+|---|---|---|
+| Design | ngày đầu có dự báo lưu trữ → `blend.holdout_start` (2026-01-01) | chọn nguồn, phương pháp trộn, `window` |
+| Holdout của blend | `blend.holdout_start` → nay | chạy **một lần** với cấu hình đã đóng băng (`--include-holdout`) |
+
+- Năm 2025 đang là Holdout của nhánh ERA5 (§4, #12). Blend chỉ được dùng 2025 làm Design **sau khi** lần chạy Holdout
+  ERA5 đã xong và PR ghi lại nó đặt `holdout_released: true`. Trước đó `blend_design_end` tự dừng ở `holdout_start`.
+- Không ai chạy blend trên 2025 trước mốc đó (kể cả notebook, script tạm).
+
+## 7. Lộ trình và phân công
+
+Việc hiện tại và người nhận nằm trong roadmap #39 (mỗi issue ghi file sở hữu và DoD). Thay đổi contract này cần
+cả 5 thành viên đồng ý trong #29.

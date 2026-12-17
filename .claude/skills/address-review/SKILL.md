@@ -22,7 +22,8 @@ description: Fix the review comments on your own meteo-ml PR, one commit per poi
 4. Run the `check-before-push` skill, then push. Use a plain `git push`. If history was rewritten (rebase),
    ask the user before `git push --force-with-lease`.
 
-5. **Reply on the PR in Vietnamese**, one line per point: commit hash, what changed, which test covers it; for
+5. **Reply on the PR in Vietnamese**, writing as "tôi" and addressing the reviewer as "bạn" (the team is the same
+   age; never "em" / "anh"), one line per point: commit hash, what changed, which test covers it; for
    deferred points, where they are tracked; for disagreements, the reasoning. Then:
    ```bash
    gh pr comment <N> --body-file <reply.md>

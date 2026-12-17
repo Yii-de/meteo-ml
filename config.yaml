@@ -27,6 +27,7 @@ cities:
 timeframes: [1d, 1h]
 since: "2016-01-01"
 holdout_start: "2025-01-01"  # data from here on is holdout: never use it for selection
+holdout_released: false      # set to true only in the PR that records the one-time ERA5 holdout run (#12)
 
 qc:
   max_ffill: {1d: 1, 1h: 3}  # forward-fill at most this many bars of temp/humidity/dew/pressure/wind (never rain)
@@ -43,3 +44,11 @@ walk_forward:
   train_min: {1d: 1095, 1h: 26280}   # minimum training bars (~3 full annual cycles)
   test_size: {1d: 90, 1h: 2160}      # bars per test fold (~3 months)
   gap: 1                             # minimum embargo between train and test
+
+# NWP / AI-model blend (meteo.blend, docs/CONTRACTS.md §6). Archived forecasts by lead time start in 2021-2025, so
+# the blend has its own, later holdout. Its Design period reaches past `holdout_start` only once
+# `holdout_released: true`; until then it also stops at `holdout_start`.
+blend:
+  holdout_start: "2026-01-01"
+  train_min: 365               # days of the source table before the first fit
+  window: 180                  # rolling EMOS training window (days); chosen on Hanoi 2024 among {expanding, 90, 180}

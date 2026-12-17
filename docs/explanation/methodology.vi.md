@@ -54,7 +54,7 @@ foundation model zero-shot nhận context kết thúc ở `D - N`. Mỗi nguồn
 
 ## Bộ trộn nhiều mô hình
 
-Bộ trộn ([pull request #40](https://github.com/Yii-de/meteo-ml/pull/40)) biến các nguồn thành một dự báo xác suất,
+Bộ trộn (`meteo.blend`) biến các nguồn thành một dự báo xác suất,
 học lại mỗi 30 ngày trên cửa sổ cuộn 180 ngày:
 
 - **Nhiệt độ: EMOS** (Gneiting và cộng sự, 2005). Một phân phối Gaussian có giá trị giữa là tổ hợp tuyến tính của
