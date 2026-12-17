@@ -89,7 +89,7 @@ jobs:
       - run: pip install -e ".[dev]" pip-licenses
       # Every installed package and its declared licence; fail on copyleft licences that would bind the MIT code.
       # Only the declared licence (first line) is checked: full licence texts mention other licences in passing.
-      - name: No GPL, AGPL or LGPL dependency (see docs/LICENSES.md)
+      - name: No GPL, AGPL or LGPL dependency (see docs/reference/licenses.md)
         run: |
           pip-licenses --from=mixed --format=json --ignore-packages meteo-ml pip-licenses > licences.json
           python - <<'PY'

@@ -39,7 +39,7 @@ Changelog = "https://github.com/Yii-de/meteo-ml/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6"]
 notebook = ["jupyter", "matplotlib", "tabulate"]
-docs = ["mkdocs-material", "mkdocstrings[python]"]
+docs = ["mkdocs-material", "mkdocstrings[python]", "mkdocs-static-i18n"]
 
 [build-system]
 requires = ["setuptools>=77"]

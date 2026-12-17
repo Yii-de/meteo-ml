@@ -78,7 +78,7 @@ Dự án **không chạy** NWP hay mô hình AI. Nó đọc các dự báo đã 
 (`meteo.nwp_archive`), nên không cần GPU. Chronos-Bolt thì chạy ngay trên CPU (`meteo.foundation`).
 
 Kết quả đến nay: Chronos-Bolt chỉ nhìn chuỗi lịch sử của một điểm nên kém các mô hình NWP ở hầu hết nơi. Nó chỉ có
-ích ở TP.HCM, nơi nhiệt độ ít biến động.
+ích cho nhiệt độ ở TP.HCM, nơi nhiệt độ ít biến động.
 
 ## 6. "Sự thật" để chấm điểm: ERA5
 
@@ -117,7 +117,7 @@ hình đổi theo mùa, nên dữ liệu gần đây đáng tin hơn. Cứ 30 ng
 **Bước 3: hiệu chỉnh độ rộng.** Khi học trên chính các ngày train, EMOS thấy sai số của mình nhỏ hơn thực tế, nên
 khoảng tin cậy quá hẹp (khoảng 80% chỉ chứa ~70% số ngày). Bộ trộn đo xem các dự báo **trước đó** của chính nó (chỉ
 những ngày đã có quan trắc tại lúc phát hành) sai lớn hơn bao nhiêu lần so với σ, rồi giãn σ đúng chừng đó
-(`spread_factor`).
+(`spread_factor`). Sau bước này, khoảng 80% chứa 77–83% số ngày ở cả 4 thành phố và 5 lead.
 
 **Mưa:** hồi quy logistic trên lượng mưa của các mô hình, **tỷ lệ mô hình báo mưa**, Persistence và tần suất mưa theo
 mùa. Kết quả là một xác suất mưa.
