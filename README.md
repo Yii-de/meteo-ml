@@ -50,6 +50,12 @@ tests/         pytest suite (synthetic offline data)
 config.yaml    cities, timeframes, horizons, rain threshold, holdout, walk-forward windows
 ```
 
+## License and data attribution
+
+The code is released under the [MIT License](LICENSE). Weather data by [Open-Meteo.com](https://open-meteo.com/)
+(CC BY 4.0; the free API is for non-commercial use), including ERA5 reanalysis from the Copernicus Climate Change
+Service. Licences of every dependency, data source and model are listed in [docs/LICENSES.md](docs/LICENSES.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the team workflow (branch → PR → review), commit guidelines, and
