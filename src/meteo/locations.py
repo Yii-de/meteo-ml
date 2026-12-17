@@ -49,9 +49,9 @@ def search_locations(query: str, count: int = 8, language: str = "vi") -> list[L
     params = {"name": query, "count": count, "language": language, "format": "json"}
     payload = _get_json_with_retry(params, max_retries=2, url=GEOCODING_URL)
     out = []
-    for r in payload.get("results", []):
+    for r in payload.get("results") or []:
         detail = ", ".join(p for p in (r.get("admin1"), r.get("country")) if p and p != r.get("name"))
-        out.append(Location(r["name"], float(r["latitude"]), float(r["longitude"]), detail, r.get("timezone", "UTC")))
+        out.append(Location(r["name"], float(r["latitude"]), float(r["longitude"]), detail, r.get("timezone") or "UTC"))
     return out
 
 
