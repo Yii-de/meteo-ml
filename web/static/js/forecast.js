@@ -65,7 +65,7 @@ function renderWeather(place, w) {
       <div class="tiles">
         ${tile("Độ ẩm", `${Math.round(now.relative_humidity_2m)}%`)}
         ${tile("Gió", `${Math.round(now.wind_speed_10m)} km/h`, `${esc(now.wind_dir_text)} · giật ${Math.round(now.wind_gusts_10m)}`)}
-        ${tile("Chỉ số UV", Math.round(now.uv_index ?? 0), esc(now.uv_text))}
+        ${tile("Chỉ số UV", fmt.num(now.uv_index, 0), esc(now.uv_text))}
         ${tile("Áp suất", `${Math.round(now.surface_pressure)} hPa`)}
         ${tile("Mặt trời", `${hhmm(today.sunrise)}`, `lặn ${hhmm(today.sunset)}`)}
         ${air}

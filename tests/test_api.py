@@ -98,6 +98,22 @@ def test_clean_turns_missing_values_into_null():
     }
 
 
+@pytest.mark.parametrize("missing", [None, float("nan")])
+def test_weather_without_wind_direction_or_uv_index(client, monkeypatch, missing):
+    def gaps():
+        details = _fake_details()
+        details.current["wind_direction_10m"] = missing
+        details.current["uv_index"] = missing
+        return details
+
+    monkeypatch.setattr(nwp_mod, "fetch_nwp_details", lambda lat, lon: gaps())
+    resp = client.get("/api/weather", params={"lat": 10, "lon": 20})
+    assert resp.status_code == 200
+    now = resp.json()["current"]
+    assert now["wind_dir_text"] is None and now["uv_text"] is None
+    assert now["wind_direction_10m"] is None and now["uv_index"] is None
+
+
 def test_weather_without_air_quality_and_when_nwp_fails(client, monkeypatch):
     monkeypatch.setattr(nwp_mod, "fetch_air_quality", _broken)
     assert client.get("/api/weather", params={"lat": 1, "lon": 2}).json()["air"] is None

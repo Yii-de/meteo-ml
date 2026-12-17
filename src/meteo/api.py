@@ -84,6 +84,10 @@ def _clean(value: Any) -> Any:
     return value
 
 
+def _missing(value: Any) -> bool:
+    return value is None or bool(pd.isna(value))
+
+
 def _records(df: pd.DataFrame, index_name: str = "time") -> list[dict]:
     out = df.reset_index().rename(columns={df.index.name or "index": index_name})
     return _clean(out.to_dict(orient="records"))
@@ -153,8 +157,13 @@ def weather(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-
 
     current = details.current.to_dict()
     icon, text = nwp.weather_text(current.get("weather_code"), bool(current.get("is_day", 1)))
-    current.update(icon=icon, text=text, wind_dir_text=nwp.wind_direction(current.get("wind_direction_10m", 0)))
-    current["uv_text"] = nwp.uv_level(current.get("uv_index") or 0)
+    wind_dir, uv = current.get("wind_direction_10m"), current.get("uv_index")
+    current.update(
+        icon=icon,
+        text=text,
+        wind_dir_text=None if _missing(wind_dir) else nwp.wind_direction(wind_dir),
+        uv_text=None if _missing(uv) else nwp.uv_level(uv),
+    )
     if air is not None and air.get("us_aqi") is not None:
         air["level"], air["color"] = nwp.aqi_level(air["us_aqi"])
 
