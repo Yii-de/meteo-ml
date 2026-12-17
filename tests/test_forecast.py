@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -225,3 +226,32 @@ def test_trust_level_uses_the_worst_skill_one_day_ahead(worst, level):
     skill.loc[("temp", 2), "skill_vs_clim"] = -1.0  # day 2 does not change tomorrow's verdict
     assert fc.trust_level(skill) == level
     assert fc.TRUST_TEXT[level]
+
+
+def test_correct_bias_keeps_a_missing_dew_point_missing():
+    idx = pd.date_range("2024-01-01", periods=3, freq="D", tz="UTC")
+    df = pd.DataFrame(
+        {
+            "temp": [20.0, 21.0, 22.0],
+            "humidity": 80.0,
+            "dew_point": [np.nan, 25.0, 18.0],
+            "pressure": 1010.0,
+            "wind_speed": 5.0,
+            "radiation": 10.0,
+        },
+        index=idx,
+    )
+    out = fc.correct_bias(df, pd.Series(0.0, index=list(fc.BIAS_VARS)))
+    assert np.isnan(out["dew_point"].iloc[0])  # left for quality_control, not invented as 100% humidity
+    assert out["dew_point"].iloc[1] == 21.0  # still capped at the temperature
+    assert out["dew_point"].iloc[2] == 18.0
+
+
+def test_input_bias_needs_enough_shared_values_in_each_column():
+    idx = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
+    ref = pd.DataFrame(0.0, index=idx, columns=list(fc.BIAS_VARS))
+    other = ref + 2.0
+    other.loc[idx[:8], "pressure"] = np.nan  # only 2 shared pressure values
+    bias = fc.input_bias(ref, other, window=30, min_overlap=7)
+    assert bias["temp"] == pytest.approx(2.0)
+    assert bias["pressure"] == 0.0

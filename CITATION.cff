@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use this software or its benchmark results, please cite it as below."
+title: "meteo-ml: causal weather forecasting and an open forecast benchmark for Vietnam"
+abstract: >-
+  Daily temperature and rain forecasts for Vietnamese cities with causal features, walk-forward validation and a
+  one-time holdout, and an open benchmark that scores physics-based NWP, AI weather models and time-series
+  foundation models against ERA5 and blends them into one probabilistic forecast.
+type: software
+license: MIT
+version: 0.1.0
+repository-code: "https://github.com/Yii-de/meteo-ml"
+url: "https://yii-de.github.io/meteo-ml/"
+keywords: [weather forecasting, meteorology, machine learning, walk-forward validation, NWP, EMOS, Vietnam]
+authors:
+  - alias: the-daonm
+  - alias: Yii-de
+  - alias: trungdatrung
+  - alias: hoangdai29
+references:
+  - type: article
+    title: "Calibrated probabilistic forecasting using ensemble model output statistics and minimum CRPS estimation"
+    authors:
+      - family-names: Gneiting
+        given-names: Tilmann
+      - family-names: Raftery
+        given-names: Adrian E.
+      - family-names: Westveld
+        given-names: Anton H.
+      - family-names: Goldman
+        given-names: Tom
+    journal: Monthly Weather Review
+    volume: 133
+    year: 2005

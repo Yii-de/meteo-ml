@@ -1,75 +1,181 @@
 # meteo-ml
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+**English** · [Tiếng Việt](README.vi.md)
+
+[![CI](https://github.com/Yii-de/meteo-ml/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Yii-de/meteo-ml/actions/workflows/ci.yml)
+[![Docs](https://github.com/Yii-de/meteo-ml/actions/workflows/docs.yml/badge.svg?branch=main)](https://yii-de.github.io/meteo-ml/)
+[![CodeQL](https://github.com/Yii-de/meteo-ml/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Yii-de/meteo-ml/actions/workflows/codeql.yml)
+[![Python 3.11–3.13](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](https://github.com/astral-sh/ruff)
+[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
-Forecast **temperature** (regression) and **rain probability** (classification) across Vietnamese cities with causal
-feature engineering, classical ML, walk-forward validation, and meteorological baselines (**Persistence** &
-**Climatology**).
+> **Which weather forecast can you trust in Vietnam, and can combining them do better?**
 
-> An educational project inspired by the engineering workflow of `crypto-quant`.
-> Phase 1 skeleton: module interfaces and data contracts are ready for parallel team development.
-> See **[docs/CONTRACTS.md](docs/CONTRACTS.md)** for the 5-person division and module contracts, and
-> **[docs/GIAI-THICH.md](docs/GIAI-THICH.md)** for a beginner-friendly Vietnamese explainer.
+meteo-ml forecasts the daily **temperature** and the **chance of rain** for Hanoi, Da Nang, Ho Chi Minh City and
+Da Lat, 1 to 5 days ahead, and measures honestly how good each forecast is. It scores physics-based weather models,
+AI weather models and machine-learning models on the same days, and blends them into one calibrated, probabilistic
+forecast.
 
-## Quick start
+📖 **Documentation:** <https://yii-de.github.io/meteo-ml/> (English and Tiếng Việt)
+
+## Contents
+
+- [Features](#features)
+- [Results so far](#results-so-far)
+- [Installation](#installation)
+- [Usage](#usage)
+- [How it works](#how-it-works)
+- [Project structure](#project-structure)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Team](#team)
+- [Acknowledgements](#acknowledgements)
+- [Citation](#citation)
+- [License](#license)
+
+## Features
+
+- **Open forecast benchmark**: physics-based NWP (ECMWF IFS, GFS, ICON, JMA, UK Met Office, GEM), AI weather models
+  (ECMWF AIFS, GraphCast) and a zero-shot time-series foundation model (Chronos-Bolt), scored against ERA5 for leads
+  of 1–5 days.
+- **Probabilistic blend**: rolling-window EMOS for temperature (a forecast distribution with a calibrated 80%
+  interval) and logistic regression for rain, judged against the raw mean of the NWP models.
+- **Machine-learning track** on ERA5 reanalysis: causal features, Ridge / logistic regression and LightGBM.
+- **No look-ahead by construction**: every feature and forecast source has a test that corrupts the future and checks
+  that nothing changes.
+- **Honest evaluation**: walk-forward validation with an embargo, one holdout scored once, and every model compared
+  with Persistence and Climatology.
+- **Apps**: a web app (FastAPI + HTML/JS, JSON API documented at `/api/docs`) and a Streamlit version, each with two
+  pages sharing the selected place (any place can be searched):
+  - **Forecast**, like a weather website: current conditions, the next 24 hours, the 7-day outlook and air quality
+    from Open-Meteo, plus this project's ML forecast for the next 3 days with its error at each horizon;
+  - **Model verification**: walk-forward results of every model on the Design period, per-fold metrics and feature
+    importance.
+
+## Results so far
+
+Design period up to 2024, four cities, leads 1–5 days ([PR #40](https://github.com/Yii-de/meteo-ml/pull/40)).
+Skill is measured against the raw mean of the NWP models on the same days (positive is better):
+
+| Source | Temperature (CRPS skill) | Rain (Brier skill) |
+|---|---|---|
+| **Blend** | **+0.25 to +0.63** | **+0.10 to +0.57** |
+| ECMWF IFS, best single NWP model on average (2024 only) | −0.06 to +0.36 | −0.71 to +0.02 |
+| Chronos-Bolt (zero-shot) | −1.07 to +0.35 | −0.67 to +0.31 |
+
+The blend ranks first in all 20 city × lead cells, and its 80% interval holds 77–83% of days. Results are
+preliminary: archived forecasts by lead time start in 2021–2025, so the multi-model Design period is short until the
+holdout decision in [#29](https://github.com/Yii-de/meteo-ml/issues/29).
+
+## Installation
+
+Requirements: Python 3.11–3.13 and Git. No API key is needed; data comes from the free Open-Meteo APIs.
 
 ```bash
+git clone https://github.com/Yii-de/meteo-ml.git
+cd meteo-ml
 python -m venv .venv && source .venv/bin/activate     # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -e ".[dev,notebook]"
-
-pytest                                                 # offline unit tests (no network calls)
-python -m meteo.pipeline --city hanoi --tf 1d --task rain
-uvicorn meteo.api:app --reload                         # web app at http://127.0.0.1:8000
-streamlit run app.py                                   # Streamlit version at http://localhost:8501
+pip install -e ".[dev]"
+pytest                                                 # offline tests, no network access
 ```
 
-The web app (FastAPI + HTML/JS, `web/`; JSON API documented at `/api/docs`) and the Streamlit app have the same
-two pages, which share the selected place (any place can be searched):
+| Extra | Adds | For |
+|---|---|---|
+| `dev` | pytest, ruff, diff-cover | tests and linting |
+| `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
+| `docs` | MkDocs Material, mkdocstrings, i18n | the documentation site: `mkdocs serve` |
+| `foundation` | PyTorch, chronos-forecasting | the Chronos-Bolt source (CPU is enough; after PR #40) |
 
-- **Dự báo thời tiết** (forecast): like a weather website, for any place. Current conditions (feels-like, wind,
-  UV, pressure, sunrise/sunset, air quality), the next 24 hours and the 7-day outlook come from Open-Meteo's NWP in
-  local time. A separate section shows this project's ML forecast for the next 3 days (daily mean temperature, chance
-  of rain > 1 mm) with its error at each horizon and how much it beats Climatology and Persistence at that place.
-  ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5
-  (experiment #23). Searched places use daily data; their history is downloaded once and cached in `data/`.
-- **Kiểm chứng mô hình** (model verification): walk-forward results of every model on the Design period, KPI cards,
-  per-fold metrics and feature importance.
+## Usage
 
-The forecast models are retrained on all published ERA5 bars (holdout included) **only to issue a live forecast**;
-every evaluation shown in the app uses the Design period. Open-Meteo's free API is for non-commercial use.
+```bash
+# Machine-learning track on ERA5 (Design period only)
+python -m meteo.data --all                              # download and cache ERA5 in data/
+python -m meteo.pipeline --city hanoi --tf 1d --task rain
+python -m meteo.pipeline --all
 
-The first run downloads historical weather data from the **Open-Meteo Archive API** (ERA5 reanalysis, no API key
-required) and caches it in `data/` (not committed).
+# Apps
+uvicorn meteo.api:app --reload                          # web app at http://127.0.0.1:8000
+streamlit run app.py                                    # Streamlit version at http://localhost:8501
+docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 
-## Method overview
+# Benchmark and blend (after PR #40)
+python -m meteo.nwp_archive --all                       # archived NWP / AI forecasts by lead time
+python -m meteo.blend --all --foundation                # leaderboard -> results/blend_leaderboard_design.csv
+```
+
+Every option is listed in the [command line reference](https://yii-de.github.io/meteo-ml/reference/cli/). Settings
+that change results (cities, horizons, rain threshold, holdout, walk-forward windows) live in `config.yaml`.
+
+## How it works
 
 | Step | Module | Approach |
 |---|---|---|
-| Data | `meteo.data` | Open-Meteo historical hourly/daily weather cached as Parquet; incomplete periods dropped |
-| Features | `meteo.features` | Causal weather features (lags, rolling stats, pressure tendency, dew-point spread, u/v wind, cyclical time) |
-| Labels | `meteo.labels` | Multi-horizon targets: `temp` (`T_{t+h}`) and `rain` (`precip_{t+h} > threshold`) |
-| Models | `meteo.models` | Baselines (**Persistence**, **Climatology**) · Ridge / LogReg · LightGBM (Reg / Clf) |
-| Validation | `meteo.validation` | Expanding-window walk-forward with embargo `gap >= horizon`; Design (`< 2025-01-01`) vs Holdout |
-| Evaluation | `meteo.metrics`, `meteo.decision` | MAE, RMSE, Skill Score vs Climatology · Brier, PR-AUC, CSI · Cost-Loss decision value |
+| Data | `meteo.data` | Open-Meteo ERA5 (pinned `era5_seamless`), daily and hourly, cached as Parquet, causal QC |
+| Features | `meteo.features` | Causal lags, rolling statistics, pressure tendency, dew-point spread, u/v wind, cyclical time |
+| Labels | `meteo.labels` | `temp` (`T_{t+h}`) and `rain` (`precip_{t+h} > 1 mm`) for each horizon |
+| Models | `meteo.models` | Persistence, Climatology · Ridge / logistic regression · LightGBM |
+| Validation | `meteo.validation` | Walk-forward with embargo `gap >= horizon`; Design (`< 2025-01-01`) vs Holdout |
+| Evaluation | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill scores · Brier, PR-AUC, CSI · cost-loss economic value |
+| Live forecast | `meteo.forecast` | models retrained on all published ERA5 days; ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5 (#23) |
+| Places and NWP | `meteo.locations`, `meteo.nwp` | any place through Open-Meteo geocoding; current, hourly and daily NWP and air quality for the forecast page |
+| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend (PR #40) |
 
-## Project layout
+Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/) for the evaluation rules, and
+[concepts for newcomers](https://yii-de.github.io/meteo-ml/explanation/concepts/) for a plain-language introduction.
+
+## Project structure
 
 ```text
-src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline ·
-               forecast (live ML forecast) · nwp (Open-Meteo NWP, air quality) · locations · ui
-web/           web app front end (HTML/CSS/JS, Plotly.js) served by meteo.api (FastAPI) · Dockerfile to run it
-app.py         Streamlit app entry point (navigation)
+src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
+               locations · nwp · ui · api · dashboard
+web/           web app front end (HTML/CSS/JS, Plotly.js) served by meteo.api (FastAPI); Dockerfile to run it
+app.py         Streamlit entry point (navigation)
 pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis
-docs/          CONTRACTS.md (team interface contract) · GIAI-THICH.md (Vietnamese guide)
-tests/         pytest suite (synthetic offline data)
-.github/       CI workflow, PR & experiment templates
-config.yaml    cities, timeframes, horizons, rain threshold, holdout, walk-forward windows
+docs/          documentation site (MkDocs, English and Vietnamese): how-to guides, explanation, reference
+tests/         pytest suite (offline, synthetic data)
+config.yaml    cities, horizons, rain threshold, holdout, walk-forward windows
+.github/       CI, docs, CodeQL and release workflows; issue and PR templates
 ```
+
+## Roadmap
+
+The plan and its open tasks are tracked in [#39](https://github.com/Yii-de/meteo-ml/issues/39): the blend holdout
+decision (#29), station checks of ERA5 (#30), a second foundation model (#31), rain calibration (#32), a leaderboard
+page (#33), a public demo (#34) and the `v1.0.0` release (#36). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the team workflow (branch → PR → review), commit guidelines, and
-meteorological methodology rules.
+Contributions are welcome: a new forecast source, a fix, a test, documentation or an experiment. Start with an issue
+labelled [good first issue](https://github.com/Yii-de/meteo-ml/labels/good%20first%20issue) or
+[help wanted](https://github.com/Yii-de/meteo-ml/labels/help%20wanted), then read [CONTRIBUTING.md](CONTRIBUTING.md)
+(workflow, CI gates, methodology rules, releases). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) and report
+security problems privately ([SECURITY.md](SECURITY.md)).
+
+## Team
+
+meteo-ml is built by a five-person student team:
+[@the-daonm](https://github.com/the-daonm), [@Yii-de](https://github.com/Yii-de),
+[@trungdatrung](https://github.com/trungdatrung) and [@hoangdai29](https://github.com/hoangdai29), with every
+other contributor listed on the [contributors page](https://github.com/Yii-de/meteo-ml/graphs/contributors).
+
+## Acknowledgements
+
+- [Open-Meteo](https://open-meteo.com/) for free weather, reanalysis and archived forecast APIs.
+- The Copernicus Climate Change Service and ECMWF for ERA5, and the weather services and research groups behind the
+  NWP and AI models (ECMWF, NOAA, DWD, JMA, UK Met Office, Environment and Climate Change Canada, Google DeepMind).
+- Amazon Science for Chronos-Bolt, and Gneiting et al. (2005) for EMOS.
+
+## Citation
+
+If you use meteo-ml or its benchmark results, please cite it with the metadata in [CITATION.cff](CITATION.cff)
+(GitHub shows a "Cite this repository" button).
+
+## License
+
+The code is released under the [MIT License](LICENSE). Weather data by [Open-Meteo.com](https://open-meteo.com/)
+(CC BY 4.0; the free API is for non-commercial use), including ERA5 reanalysis from the Copernicus Climate Change
+Service. Licences of every dependency, data source and model are listed in
+[docs/reference/licenses.md](docs/reference/licenses.md).
