@@ -63,7 +63,8 @@ pytest
 | Source changes come with tests | `src/meteo/` changed but nothing under `tests/` did (the Tech Lead may add the `no-tests-needed` label for pure refactors) |
 | Repo hygiene | `data/`, `results/`, `*.parquet`, `.env`, coverage files or files > 2 MB are committed; a commit subject is > 72 characters; a commit has an AI co-author trailer |
 
-Run the same checks locally before pushing:
+Install the pre-commit hooks once (`pip install pre-commit && pre-commit install`) to run ruff and basic file checks
+on every commit. Run the same checks locally before pushing:
 
 ```bash
 ruff check . && ruff format --check .
