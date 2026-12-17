@@ -18,8 +18,8 @@ and fails on a GPL / AGPL / LGPL licence (see `.github/workflows/ci.yml`, job *L
 | PyYAML | MIT | `config.yaml` |
 | Streamlit | Apache-2.0 | Streamlit app |
 | Plotly (Python) | MIT | charts |
-| FastAPI | MIT | web API (web app, PR #26) |
-| Uvicorn | BSD-3-Clause | web server (web app, PR #26) |
+| FastAPI | MIT | web API |
+| Uvicorn | BSD-3-Clause | web server |
 | certifi, tqdm (transitive) | MPL-2.0 (tqdm: MPL-2.0 AND MIT) | TLS certificates, progress bars |
 | pytest, pytest-cov, pytest-socket, ruff | MIT | development only |
 | diff-cover | Apache-2.0 | development only |
@@ -33,7 +33,7 @@ Apache-2.0 components keep their `NOTICE` files when redistributed. No dependenc
 
 | Asset | Licence | How it is used |
 |---|---|---|
-| Plotly.js | MIT | loaded from the Plotly CDN by the web app pages (PR #26), not stored in the repository |
+| Plotly.js | MIT | loaded from the Plotly CDN by the web app pages, not stored in the repository |
 
 ## Data
 

@@ -26,6 +26,8 @@ dependencies = [
     "lightgbm",
     "streamlit",
     "plotly",
+    "fastapi",
+    "uvicorn",
     "pyarrow",
     "pyyaml",
 ]
@@ -37,7 +39,7 @@ Issues = "https://github.com/Yii-de/meteo-ml/issues"
 Changelog = "https://github.com/Yii-de/meteo-ml/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6"]
+dev = ["pytest", "pytest-cov", "pytest-socket", "diff-cover", "ruff==0.17.6", "httpx"]
 notebook = ["jupyter", "matplotlib", "tabulate"]
 docs = ["mkdocs-material", "mkdocstrings[python]", "mkdocs-static-i18n"]
 

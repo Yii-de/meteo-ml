@@ -226,3 +226,18 @@ def fetch_nwp_forecast(lat: float, lon: float, days: int = 4) -> pd.DataFrame:
         index=pd.DatetimeIndex(pd.to_datetime(daily["time"], utc=True), name="time"),
     )
     return out.astype(float)
+
+
+TRUST_TEXT = {
+    "good": "Mô hình dự báo tốt hơn cả hai cách đơn giản (trung bình nhiều năm và “mai giống hôm nay”).",
+    "fair": "Mô hình chỉ tốt hơn một chút so với cách dự báo đơn giản: dùng để tham khảo.",
+    "poor": "Ở địa điểm này mô hình **không** tốt hơn cách dự báo đơn giản: đừng dựa vào nó.",
+}
+
+
+def trust_level(skill: pd.DataFrame) -> str:
+    """'good', 'fair' or 'poor' from the worst skill of tomorrow's forecast against Climatology and Persistence."""
+    worst = float(skill.xs(1, level="horizon")[["skill_vs_clim", "skill_vs_pers"]].min().min())
+    if worst > 0.05:
+        return "good"
+    return "fair" if worst > 0 else "poor"

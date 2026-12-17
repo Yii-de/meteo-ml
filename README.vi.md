@@ -45,7 +45,8 @@ tiết và mô hình Machine Learning trên cùng các ngày, rồi trộn chún
   không đổi.
 - **Đánh giá trung thực**: walk-forward validation có khoảng đệm, Holdout chỉ chấm một lần, và mọi mô hình đều so với
   Persistence và Climatology.
-- **Ứng dụng** (Streamlit, hai trang dùng chung địa điểm đang chọn; tìm được mọi địa điểm):
+- **Ứng dụng**: web app (FastAPI + HTML/JS, tài liệu JSON API tại `/api/docs`) và bản Streamlit, mỗi bản có hai
+  trang dùng chung địa điểm đang chọn (tìm được mọi địa điểm):
   - **Dự báo**, giống một trang web thời tiết: thời tiết hiện tại, 24 giờ tới, 7 ngày tới và chất lượng không khí từ
     Open-Meteo, cùng dự báo ML của dự án cho 3 ngày tới kèm sai số ở từng ngày;
   - **Kiểm chứng mô hình**: kết quả walk-forward của mọi mô hình trên giai đoạn Design, metric theo fold và mức độ
@@ -94,7 +95,9 @@ python -m meteo.pipeline --city hanoi --tf 1d --task rain
 python -m meteo.pipeline --all
 
 # Ứng dụng
-streamlit run app.py                                    # http://localhost:8501
+uvicorn meteo.api:app --reload                          # web app tại http://127.0.0.1:8000
+streamlit run app.py                                    # bản Streamlit tại http://localhost:8501
+docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 
 # Benchmark và bộ trộn (sau PR #40)
 python -m meteo.nwp_archive --all                       # dự báo NWP / AI lưu trữ theo lead
@@ -125,7 +128,8 @@ hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cử
 
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
-               locations · nwp · ui
+               locations · nwp · ui · api · dashboard
+web/           giao diện web app (HTML/CSS/JS, Plotly.js) do meteo.api (FastAPI) phục vụ; Dockerfile để chạy
 app.py         điểm vào của ứng dụng Streamlit (điều hướng)
 pages/         forecast.py (trang dự báo) · model_check.py (dashboard kiểm chứng mô hình)
 notebooks/     EDA và phân tích lỗi
