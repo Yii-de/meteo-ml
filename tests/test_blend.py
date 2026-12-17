@@ -184,3 +184,19 @@ def test_rolling_window_lets_a_late_model_into_the_blend(setup):
     err_expanding = (expanding.loc[last, "blend_temp"] - expanding.loc[last, "obs_temp"]).abs().mean()
     err_rolling = (rolling.loc[last, "blend_temp"] - rolling.loc[last, "obs_temp"]).abs().mean()
     assert err_rolling < err_expanding / 2
+
+
+@pytest.mark.parametrize(
+    ("blend", "released", "expected"),
+    [
+        ({}, False, "2025-01-01"),
+        ({"holdout_start": "2026-01-01"}, False, "2025-01-01"),
+        ({"holdout_start": "2026-01-01"}, True, "2026-01-01"),
+        ({"holdout_start": "2024-07-01"}, False, "2024-07-01"),
+    ],
+)
+def test_blend_design_extends_past_the_era5_holdout_only_after_its_release(blend, released, expected):
+    cfg = {"holdout_start": "2025-01-01", "blend": blend, "holdout_released": released}
+    end, reason = bl.blend_design_end(cfg)
+    assert end == pd.Timestamp(expected, tz="UTC")
+    assert ("not released" in reason) == (expected == "2025-01-01" and "holdout_start" in blend)

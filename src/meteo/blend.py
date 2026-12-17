@@ -16,7 +16,9 @@ Scores lead with skill against the raw multi-model mean (`nwp_mean`), the foreca
 free: temperature CRPS (equal to the absolute error for a single-valued forecast) and rain Brier score. MAE, RMSE,
 bias, the share of days inside the blend's 80% interval and Brier skill vs Climatology follow.
 
-Only the Design period (`< holdout_start`) is used unless `include_holdout=True` (the one-off holdout run).
+The blend has its own holdout (`blend.holdout_start` in config.yaml, docs/CONTRACTS.md §6). Its Design period
+reaches past the ERA5 `holdout_start` only once that holdout has been run (`holdout_released: true`); until then
+it stops at `holdout_start` too (`blend_design_end`). `include_holdout=True` is the one-off blend holdout run.
 
     python -m meteo.blend --city hanoi --horizon 1
 """
@@ -290,6 +292,25 @@ def common_days(preds: pd.DataFrame, sources: list[str]) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Periods
+
+
+def blend_design_end(cfg: dict) -> tuple[pd.Timestamp, str]:
+    """Last exclusive day of the blend's Design period, and why.
+
+    The blend may select on ERA5 days in `[holdout_start, blend.holdout_start)` only after the one-off ERA5 holdout
+    run (`holdout_released: true`), so that run is never influenced by choices made on those days.
+    """
+    era5_end = pd.Timestamp(cfg["holdout_start"], tz="UTC")
+    blend_end = pd.Timestamp(cfg.get("blend", {}).get("holdout_start", cfg["holdout_start"]), tz="UTC")
+    if blend_end <= era5_end:
+        return blend_end, "blend.holdout_start"
+    if cfg.get("holdout_released", False):
+        return blend_end, "blend.holdout_start"
+    return era5_end, "holdout_start (ERA5 holdout not released yet)"
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # CLI
 
 
@@ -314,17 +335,19 @@ def run(
     models: list[str] | None = None,
     include_holdout: bool = False,
     foundation: bool = False,
-    train_min: int = 365,
+    train_min: int | None = None,
     window: int | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # pragma: no cover - needs downloaded data
     from meteo.data import load_weather
     from meteo.nwp_archive import NWP_MODELS, load_nwp_runs
-    from meteo.pipeline import holdout_start
 
+    blend_cfg = cfg.get("blend", {})
+    train_min = train_min or int(blend_cfg.get("train_min", 365))
+    window = window or blend_cfg.get("window")
     nwp_models = models or list(NWP_MODELS)
     weather = load_weather(city, cfg, "1d")
     if not include_holdout:
-        weather = weather[weather.index < holdout_start(cfg)]
+        weather = weather[weather.index < blend_design_end(cfg)[0]]
     sources = {m: load_nwp_runs(city, m, cfg) for m in nwp_models}
     table = source_table(weather, sources, horizon)
     if foundation:
@@ -356,14 +379,15 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
     parser.add_argument("--horizon", type=int, action="append", help="lead time in days (repeatable); default: 1")
     parser.add_argument("--all", action="store_true", help="every city and lead 1-5; writes results/blend_*")
     parser.add_argument("--foundation", action="store_true", help="also blend Chronos-Bolt (needs [foundation])")
-    parser.add_argument("--train-min", type=int, default=365, help="days before the first blend fit")
-    parser.add_argument("--window", type=int, help="rolling training window in days (default: expanding)")
+    parser.add_argument("--train-min", type=int, help="days before the first blend fit (default: config.yaml)")
+    parser.add_argument("--window", type=int, help="rolling training window in days (default: config.yaml)")
     parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
     args = parser.parse_args()
     cfg = load_config()
     cities = list(cfg["cities"]) if args.all else (args.city or ["hanoi"])
     horizons = [1, 2, 3, 4, 5] if args.all else (args.horizon or [1])
-    period = "incl. holdout" if args.include_holdout else f"Design < {cfg['holdout_start']}"
+    end, reason = blend_design_end(cfg)
+    period = "incl. holdout" if args.include_holdout else f"Design < {end:%Y-%m-%d} ({reason})"
     scores = {}
     for city in cities:
         for h in horizons:
@@ -394,6 +418,7 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
             "git_commit": commit,
             "period": period,
             "holdout_start": str(cfg["holdout_start"]),
+            "blend_design_end": f"{end:%Y-%m-%d}",
             "train_min": args.train_min,
             "window": args.window,
             "foundation": args.foundation,
