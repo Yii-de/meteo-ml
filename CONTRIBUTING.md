@@ -12,7 +12,7 @@ Welcome! This project is built by a 5-person team following strict engineering a
 | 2. Features, EDA & Error Analysis | `src/meteo/features.py`, `src/meteo/labels.py`, `src/meteo/analysis.py`, `notebooks/eda.ipynb`, `tests/test_features.py`, `tests/test_analysis.py` |
 | 3. Modeling & Baselines | `src/meteo/models.py`, `tests/test_models.py` |
 | 4. Validation, Metrics & Decision | `src/meteo/validation.py`, `src/meteo/metrics.py`, `src/meteo/decision.py`, `tests/test_validation.py` |
-| 5. Dashboard & Docs | `app.py`, `README.md`, `docs/` (except `docs/CONTRACTS.md`) |
+| 5. Web app & Docs | `src/meteo/api.py`, `src/meteo/dashboard.py`, `web/`, `README.md`, `docs/` (except `docs/CONTRACTS.md`) |
 
 Shared files:
 
