@@ -1,0 +1,122 @@
+"""Offline tests for meteo.blend: source alignment, causality, EMOS and scores (synthetic data only)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import meteo.blend as bl
+from tests.helpers import synthetic_weather
+
+
+def _nwp(weather: pd.DataFrame, bias: float, noise: float, seed: int, start: int = 0) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    idx = weather.index[start:]
+    out = {}
+    for n in (1, 2):
+        out[f"temp_d{n}"] = weather["temp"].iloc[start:] + bias + rng.normal(0, noise * n, len(idx))
+        out[f"precip_d{n}"] = (weather["precip"].iloc[start:] * (1 + rng.normal(0, 0.3, len(idx)))).clip(lower=0)
+    return pd.DataFrame(out, index=idx)
+
+
+@pytest.fixture
+def setup():
+    weather = synthetic_weather(n=700)
+    nwp = {"good": _nwp(weather, 2.0, 0.4, 1, start=100), "noisy": _nwp(weather, -1.0, 1.5, 2, start=100)}
+    return weather, nwp
+
+
+def test_source_table_aligns_truth_persistence_and_lead(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=2)
+    assert table.index[0] == weather.index[100]
+    day = table.index[50]
+    assert table.loc[day, "persistence_temp"] == weather.loc[day - pd.Timedelta(days=2), "temp"]
+    assert table.loc[day, "good_temp"] == nwp["good"].loc[day, "temp_d2"]
+    assert table.loc[day, "obs_precip"] == weather.loc[day, "precip"]
+    with pytest.raises(ValueError):
+        bl.source_table(weather, nwp, horizon=0)
+    assert bl.source_table(weather, {}, horizon=1).empty
+
+
+def test_climatology_ignores_days_after_the_cutoff(setup):
+    weather, _ = setup
+    cut = weather.index[400]
+    base = bl.Climatology.fit(weather, cut, 1.0)
+    tampered = weather.copy()
+    tampered.loc[tampered.index >= cut, ["temp", "precip"]] = 99.0
+    again = bl.Climatology.fit(tampered, cut, 1.0)
+    np.testing.assert_allclose(base.temp_coef, again.temp_coef)
+    np.testing.assert_allclose(base.rain_coef, again.rain_coef)
+    probs = base.rain(weather.index)
+    assert probs.min() >= 0.01 and probs.max() <= 0.99
+
+
+def test_crps_gaussian_matches_known_values():
+    assert bl.crps_gaussian(np.array([0.0]), np.array([0.0]), np.array([1.0]))[0] == pytest.approx(
+        (np.sqrt(2) - 1) / np.sqrt(np.pi)
+    )
+    # Far from the mean the CRPS tends to the absolute error minus a constant.
+    far = bl.crps_gaussian(np.array([10.0]), np.array([0.0]), np.array([1.0]))[0]
+    assert far == pytest.approx(10.0 - 1 / np.sqrt(np.pi), abs=1e-6)
+
+
+def test_emos_removes_bias_and_scales_spread():
+    rng = np.random.default_rng(0)
+    y = rng.normal(25, 3, 600)
+    x = np.column_stack([y + 2.0 + rng.normal(0, 0.5, 600), y - 1.0 + rng.normal(0, 1.5, 600)])
+    spread = np.abs(x[:, 0] - x[:, 1])
+    emos = bl.Emos.fit(x, spread, y)
+    mu, sigma = emos.predict(x, spread)
+    assert np.abs(mu - y).mean() < np.abs(x[:, 0] - y).mean() / 2
+    assert np.all(sigma > 0)
+
+
+def test_walk_forward_blend_beats_the_raw_models(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1)
+    preds = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, train_min=200, test_size=60)
+    assert preds["fold"].nunique() >= 5
+    scores = bl.score(preds, [*bl.BASELINES, "good", "noisy", "nwp_mean", "blend"])
+    assert scores.loc["blend", "mae"] < min(scores.loc[["good", "noisy", "nwp_mean", *bl.BASELINES], "mae"])
+    assert scores.loc["blend", "crps"] < scores.loc["blend", "mae"]
+    assert 0.65 < scores.loc["blend", "cover80"] < 0.95
+    assert np.isnan(scores.loc["good", "cover80"]) and scores.loc["good", "crps"] == scores.loc["good", "mae"]
+    assert scores.loc["blend", "bss_vs_clim"] > 0
+    assert scores.loc["climatology", "bss_vs_clim"] == pytest.approx(0.0)
+
+
+def test_walk_forward_blend_does_not_look_ahead(setup):
+    weather, nwp = setup
+    h = 2
+    table = bl.source_table(weather, nwp, horizon=h)
+    base = bl.walk_forward_blend(table, weather, ["good", "noisy"], h, train_min=200, test_size=60)
+    fold_start = base.index[base["fold"] == 3][0]
+    # Tamper with everything observed from the day before fold 3 starts on: earlier folds must not change.
+    cut = fold_start - pd.Timedelta(days=1)
+    w2 = weather.copy()
+    w2.loc[w2.index >= cut, ["temp", "precip"]] += 50.0
+    t2 = bl.source_table(w2, nwp, horizon=h)
+    again = bl.walk_forward_blend(t2, w2, ["good", "noisy"], h, train_min=200, test_size=60)
+    early = base.index[base["fold"] < 3]
+    cols = ["blend_temp", "blend_sigma", "blend_rain", "climatology_temp"]
+    pd.testing.assert_frame_equal(base.loc[early, cols], again.loc[early, cols])
+
+
+def test_models_with_little_training_history_are_left_out(setup):
+    weather, nwp = setup
+    nwp = {**nwp, "late": _nwp(weather, 0.0, 0.1, 3, start=650)}
+    table = bl.source_table(weather, nwp, horizon=1)
+    preds = bl.walk_forward_blend(table, weather, ["good", "noisy", "late"], 1, train_min=200, test_size=60)
+    # "late" is scored where it exists but never enters the blend, so the blend stays well defined everywhere.
+    assert preds["blend_temp"].notna().all()
+    assert preds["late_temp"].notna().sum() == len(preds.loc[preds.index >= weather.index[650]])
+    both = bl.common_days(preds, ["good", "late"])
+    assert len(both) == preds["late_temp"].notna().sum()
+
+
+def test_walk_forward_blend_with_too_little_data(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1).iloc[:150]
+    assert bl.walk_forward_blend(table, weather, ["good"], 1, train_min=200, test_size=60).empty
