@@ -24,8 +24,6 @@ dependencies = [
     "numpy",
     "scikit-learn",
     "lightgbm",
-    "streamlit",
-    "plotly",
     "fastapi",
     "uvicorn",
     "pyarrow",
