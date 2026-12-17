@@ -18,8 +18,8 @@ GPL / AGPL / LGPL (xem `.github/workflows/ci.yml`, job *Licences*).
 | PyYAML | MIT | `config.yaml` |
 | Streamlit | Apache-2.0 | ứng dụng Streamlit |
 | Plotly (Python) | MIT | biểu đồ |
-| FastAPI | MIT | web API (web app, PR #26) |
-| Uvicorn | BSD-3-Clause | web server (web app, PR #26) |
+| FastAPI | MIT | web API |
+| Uvicorn | BSD-3-Clause | web server |
 | certifi, tqdm (phụ thuộc gián tiếp) | MPL-2.0 (tqdm: MPL-2.0 AND MIT) | chứng chỉ TLS, thanh tiến trình |
 | pytest, pytest-cov, pytest-socket, ruff | MIT | chỉ dùng khi phát triển |
 | diff-cover | Apache-2.0 | chỉ dùng khi phát triển |
@@ -33,7 +33,7 @@ thành phần Apache-2.0 phải giữ file `NOTICE` của chúng. Không có th�
 
 | Tài nguyên | Giấy phép | Cách dùng |
 |---|---|---|
-| Plotly.js | MIT | các trang web app (PR #26) tải từ CDN của Plotly, không lưu trong repo |
+| Plotly.js | MIT | các trang web app tải từ CDN của Plotly, không lưu trong repo |
 
 ## Dữ liệu
 
