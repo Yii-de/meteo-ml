@@ -78,3 +78,29 @@ diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
 3. **Select on the design period only** (before `holdout_start` in `config.yaml`). Evaluate the holdout period **once** on the frozen configuration.
 4. **Always compare against Persistence and Climatology** (Skill Score > 0 matters more than raw accuracy).
 5. **Report negative results too**: log how many configurations were tried on the design period.
+
+## Releases and versioning
+
+The project follows [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+
+- **MAJOR**: a breaking change to a contract in `docs/CONTRACTS.md` (a function signature, a DataFrame schema, a
+  config key) or to the web API.
+- **MINOR**: a backward-compatible feature (a new forecast source, metric, page or CLI option).
+- **PATCH**: a backward-compatible bug fix.
+
+Every pull request that changes behaviour adds a line under `## [Unreleased]` in `CHANGELOG.md`
+(Added / Changed / Fixed / Removed), with the PR number.
+
+To release (Tech Lead, after all 5 members agree; `v1.0.0` comes after the one-time holdout run):
+
+1. In a PR: rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and set
+   `version = "X.Y.Z"` in `pyproject.toml`.
+2. After it is merged: `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
+3. The `Release` workflow checks that the tag matches `pyproject.toml`, publishes a GitHub Release with that changelog
+   section, and pushes the Docker image to `ghcr.io/yii-de/meteo-ml:X.Y.Z` (when the repository has a `Dockerfile`).
+
+## Community
+
+- Be kind and constructive: see the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Report security problems privately: see [SECURITY.md](SECURITY.md).
+- Use the issue templates for bugs, feature requests and experiments.
