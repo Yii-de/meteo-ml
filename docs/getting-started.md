@@ -22,6 +22,17 @@ Each run prints the Design-period table (every model with its skill against Pers
 predictions and a `*_meta.json` file (config, folds, git commit) to `results/`. The holdout period is cut off unless
 `--include-holdout` is given, which only the one-time Phase 4 run does.
 
+## Run the benchmark and the blend
+
+Available once [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40) is merged:
+
+```bash
+python -m meteo.nwp_archive --all                      # archived NWP / AI forecasts by lead, cached in data/
+pip install -e ".[foundation]"                         # optional: PyTorch + Chronos-Bolt, CPU is enough
+python -m meteo.blend --city hanoi --horizon 1         # one city and lead
+python -m meteo.blend --all --foundation               # leaderboard -> results/blend_leaderboard_design.csv
+```
+
 ## Run the apps
 
 ```bash
