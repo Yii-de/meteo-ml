@@ -71,21 +71,31 @@ def weather_text(code: float | int | None, is_day: bool = True) -> tuple[str, st
     return (day if is_day else night), text
 
 
-def wind_direction(degrees: float) -> str:
-    """Where the wind comes from, as one of 8 compass points."""
+def _missing(value) -> bool:
+    return value is None or bool(pd.isna(value))
+
+
+def wind_direction(degrees: float | None) -> str | None:
+    """Where the wind comes from, as one of 8 compass points (None when the value is missing)."""
+    if _missing(degrees):
+        return None
     return COMPASS[int(((degrees % 360) + 22.5) // 45) % 8]
 
 
-def uv_level(uv: float) -> str:
-    """WHO UV index categories."""
+def uv_level(uv: float | None) -> str | None:
+    """WHO UV index categories (None when the value is missing)."""
+    if _missing(uv):
+        return None
     for limit, text in ((3, "Thấp"), (6, "Trung bình"), (8, "Cao"), (11, "Rất cao")):
         if uv < limit:
             return text
     return "Cực cao"
 
 
-def aqi_level(aqi: float) -> tuple[str, str]:
-    """US AQI category and its standard color."""
+def aqi_level(aqi: float | None) -> tuple[str, str] | None:
+    """US AQI category and its standard color (None when the value is missing)."""
+    if _missing(aqi):
+        return None
     for limit, text, color in (
         (51, "Tốt", "#00e400"),
         (101, "Trung bình", "#ffff00"),
