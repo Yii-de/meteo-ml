@@ -173,11 +173,14 @@ def walk_forward_blend(
     train_min: int = 365,
     test_size: int = 30,
     ensemble: list[str] | None = None,
+    window: int | None = None,
 ) -> pd.DataFrame:
     """Out-of-sample forecasts of every source and of the blend, one row per test day.
 
     `ensemble` (default: all `models`) are the sources averaged into `nwp_mean`, e.g. only the NWP models when a
-    foundation model is also blended.
+    foundation model is also blended. `window` (days) fits each fold on the most recent `window` training days
+    only, as in rolling-window EMOS: a model with a short archive then enters the blend once it covers that window,
+    and seasonal biases are tracked. `None` uses the whole expanding window.
     """
     ensemble = models if ensemble is None else ensemble
     threshold = rain_threshold_mm
@@ -185,6 +188,8 @@ def walk_forward_blend(
     for fold, (train_idx, test_idx) in enumerate(
         walk_forward_splits(len(table), train_min, test_size, gap=horizon, horizon=horizon)
     ):
+        if window is not None:
+            train_idx = train_idx[-window:]
         train, test = table.iloc[train_idx], table.iloc[test_idx]
         # Climatology may use every ERA5 day observed before the first test day minus the lead time.
         clim = Climatology.fit(weather, test.index[0] - pd.Timedelta(days=horizon - 1), threshold)
@@ -310,6 +315,7 @@ def run(
     include_holdout: bool = False,
     foundation: bool = False,
     train_min: int = 365,
+    window: int | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # pragma: no cover - needs downloaded data
     from meteo.data import load_weather
     from meteo.nwp_archive import NWP_MODELS, load_nwp_runs
@@ -334,6 +340,7 @@ def run(
         rain_threshold_mm=float(cfg["rain_threshold_mm"]),
         train_min=train_min,
         ensemble=nwp_models,
+        window=window,
     )
     return preds, score(preds, ["blend", "nwp_mean", *sources, *BASELINES])
 
@@ -350,6 +357,7 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
     parser.add_argument("--all", action="store_true", help="every city and lead 1-5; writes results/blend_*")
     parser.add_argument("--foundation", action="store_true", help="also blend Chronos-Bolt (needs [foundation])")
     parser.add_argument("--train-min", type=int, default=365, help="days before the first blend fit")
+    parser.add_argument("--window", type=int, help="rolling training window in days (default: expanding)")
     parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
     args = parser.parse_args()
     cfg = load_config()
@@ -360,7 +368,13 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
     for city in cities:
         for h in horizons:
             preds, table = run(
-                city, cfg, h, include_holdout=args.include_holdout, foundation=args.foundation, train_min=args.train_min
+                city,
+                cfg,
+                h,
+                include_holdout=args.include_holdout,
+                foundation=args.foundation,
+                train_min=args.train_min,
+                window=args.window,
             )
             if preds.empty:
                 print(f"\n{city} · +{h} day · not enough data")
@@ -381,6 +395,7 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
             "period": period,
             "holdout_start": str(cfg["holdout_start"]),
             "train_min": args.train_min,
+            "window": args.window,
             "foundation": args.foundation,
         }
         (out / f"blend_leaderboard_{tag}.json").write_text(json.dumps(meta, indent=2))

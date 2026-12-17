@@ -170,3 +170,17 @@ def test_leaderboard_ranks_sources_within_each_city_and_horizon():
         ["hanoi", 3, "blend", 2],
     ]
     assert bl.leaderboard({}).empty
+
+
+def test_rolling_window_lets_a_late_model_into_the_blend(setup):
+    weather, nwp = setup
+    nwp = {**nwp, "late": _nwp(weather, 0.0, 0.05, 3, start=450)}
+    table = bl.source_table(weather, nwp, horizon=1)
+    models = ["good", "noisy", "late"]
+    expanding = bl.walk_forward_blend(table, weather, models, 1, train_min=200, test_size=30)
+    rolling = bl.walk_forward_blend(table, weather, models, 1, train_min=200, test_size=30, window=60)
+    # Over the last month "late" covers the whole 60-day window but < 50% of the expanding window.
+    last = expanding.index[expanding["fold"] == expanding["fold"].max()]
+    err_expanding = (expanding.loc[last, "blend_temp"] - expanding.loc[last, "obs_temp"]).abs().mean()
+    err_rolling = (rolling.loc[last, "blend_temp"] - rolling.loc[last, "obs_temp"]).abs().mean()
+    assert err_rolling < err_expanding / 2
