@@ -8,7 +8,9 @@ For each city and lead time `h` (days), every source forecasts the ERA5 daily va
 - `nwp_mean`: the equal-weight mean of the models available that day (a raw multi-model ensemble);
 - `blend`: fitted walk-forward (expanding window, refit every `test_size` days, embargo `gap >= h`):
   - temperature: EMOS (Gneiting et al., 2005), a Gaussian whose mean is a linear blend of the sources and whose
-    variance grows with the spread between the models; parameters minimise the CRPS on the training window;
+    variance grows with the spread between the models; parameters minimise the CRPS on the training window.
+    Fitted on its own training days, EMOS underestimates its error on new days, so the spread is then stretched by
+    the root-mean-square standardised error of the blend's earlier out-of-sample forecasts (`spread_factor`);
   - rain (`precip > rain_threshold_mm`): logistic regression on the models' rain amounts, the share of models
     that forecast rain, persistence and the climatological rain frequency.
 
@@ -39,6 +41,8 @@ from meteo.validation import walk_forward_splits
 
 BASELINES: tuple[str, ...] = ("persistence", "climatology")
 MIN_MODEL_COVERAGE = 0.5  # a model enters a fold's blend only if it forecast at least this share of training days
+MIN_RECAL_DAYS = 60  # earlier out-of-sample days needed before the spread is recalibrated
+RECAL_DAYS = 180  # recalibrate on at most this many of the most recent out-of-sample days
 Z80 = norm.ppf(0.9)
 
 
@@ -165,6 +169,21 @@ def _features(table: pd.DataFrame, models: list[str], clim: Climatology, thresho
     return x_temp, spread, x_rain
 
 
+def spread_factor(z: pd.Series, issued: pd.Timestamp, min_days: int = MIN_RECAL_DAYS, days: int = RECAL_DAYS) -> float:
+    """Factor that makes the blend's spread match its earlier out-of-sample errors (1.0 without enough history).
+
+    `z` holds standardised errors `(obs - mu) / sigma` of earlier out-of-sample forecasts, indexed by target day.
+    Only target days observed by the issue day `issued` are used, so the factor never reads the future. The root
+    mean square of `z` is 1 for a calibrated Gaussian; the factor is clipped to [0.5, 3].
+    """
+    if z.empty:
+        return 1.0
+    past = z[z.index <= issued].dropna().iloc[-days:]
+    if len(past) < min_days:
+        return 1.0
+    return float(np.clip(np.sqrt(np.mean(past.to_numpy() ** 2)), 0.5, 3.0))
+
+
 def walk_forward_blend(
     table: pd.DataFrame,
     weather: pd.DataFrame,
@@ -176,17 +195,20 @@ def walk_forward_blend(
     test_size: int = 30,
     ensemble: list[str] | None = None,
     window: int | None = None,
+    recalibrate: bool = True,
 ) -> pd.DataFrame:
     """Out-of-sample forecasts of every source and of the blend, one row per test day.
 
     `ensemble` (default: all `models`) are the sources averaged into `nwp_mean`, e.g. only the NWP models when a
     foundation model is also blended. `window` (days) fits each fold on the most recent `window` training days
     only, as in rolling-window EMOS: a model with a short archive then enters the blend once it covers that window,
-    and seasonal biases are tracked. `None` uses the whole expanding window.
+    and seasonal biases are tracked. `None` uses the whole expanding window. `recalibrate` stretches the spread by
+    `spread_factor` of the earlier folds (`blend_spread_factor` records it).
     """
     ensemble = models if ensemble is None else ensemble
     threshold = rain_threshold_mm
     rows = []
+    z_history = pd.Series(dtype=float, index=pd.DatetimeIndex([], tz="UTC"))
     for fold, (train_idx, test_idx) in enumerate(
         walk_forward_splits(len(table), train_min, test_size, gap=horizon, horizon=horizon)
     ):
@@ -209,6 +231,10 @@ def walk_forward_blend(
 
         xt, st, xr = _features(test, used, clim, threshold)
         mu, sigma = emos.predict(xt, st)
+        # Days observed by the end of the first issue day of this fold, i.e. target days <= first test day - lead.
+        factor = spread_factor(z_history, test.index[0] - pd.Timedelta(days=horizon)) if recalibrate else 1.0
+        raw_z = pd.Series((test["obs_temp"].to_numpy() - mu) / sigma, index=test.index)
+        z_history = raw_z if z_history.empty else pd.concat([z_history, raw_z])
         out = pd.DataFrame(index=test.index)
         out["fold"] = fold
         out["obs_temp"] = test["obs_temp"]
@@ -225,7 +251,8 @@ def walk_forward_blend(
         rain = test[[f"{m}_precip" for m in members]]
         out["nwp_mean_rain"] = rain.gt(threshold).astype(float).where(rain.notna()).mean(axis=1)
         out["blend_temp"] = mu
-        out["blend_sigma"] = sigma
+        out["blend_sigma"] = sigma * factor
+        out["blend_spread_factor"] = factor
         out["blend_rain"] = logit.predict_proba(xr)[:, 1] if logit is not None else clim.rain(test.index)
         rows.append(out)
     if not rows:

@@ -123,7 +123,7 @@ def test_walk_forward_blend_does_not_look_ahead(setup):
     t2 = bl.source_table(w2, nwp, horizon=h)
     again = bl.walk_forward_blend(t2, w2, ["good", "noisy"], h, train_min=200, test_size=60)
     early = base.index[base["fold"] < 3]
-    cols = ["blend_temp", "blend_sigma", "blend_rain", "climatology_temp"]
+    cols = ["blend_temp", "blend_sigma", "blend_spread_factor", "blend_rain", "climatology_temp"]
     pd.testing.assert_frame_equal(base.loc[early, cols], again.loc[early, cols])
 
 
@@ -216,3 +216,31 @@ def test_leaderboard_leaves_out_sources_without_forecasts():
     )
     board = bl.leaderboard({("hanoi", 1): table})
     assert board["source"].tolist() == ["blend"] and board["rank"].tolist() == [1]
+
+
+def test_spread_factor_uses_only_days_observed_by_the_issue_day():
+    idx = pd.date_range("2024-01-01", periods=100, tz="UTC")
+    z = pd.Series(2.0, index=idx)
+    z.iloc[80:] = 100.0  # observed after the issue day: must be ignored
+    assert bl.spread_factor(z, idx[79], min_days=60) == pytest.approx(2.0)
+    assert bl.spread_factor(z, idx[30], min_days=60) == 1.0  # not enough history yet
+    assert bl.spread_factor(pd.Series(10.0, index=idx), idx[-1], min_days=60) == 3.0  # clipped
+    assert bl.spread_factor(pd.Series(0.1, index=idx), idx[-1], min_days=60) == 0.5
+    assert bl.spread_factor(pd.Series(dtype=float), idx[-1]) == 1.0
+
+
+def test_recalibration_widens_an_overconfident_blend():
+    # Eight noisy, redundant sources on a short window: EMOS overfits its training days and is overconfident.
+    weather = synthetic_weather(n=400)
+    nwp = {f"m{i}": _nwp(weather, 0.5 * (i % 3), 1.2, 10 + i) for i in range(8)}
+    table = bl.source_table(weather, nwp, horizon=1)
+    kw = {"train_min": 60, "test_size": 20, "window": 40}
+    raw = bl.walk_forward_blend(table, weather, list(nwp), 1, recalibrate=False, **kw)
+    fixed = bl.walk_forward_blend(table, weather, list(nwp), 1, **kw)
+    later = raw.index[raw.index >= raw.index[0] + pd.Timedelta(days=120)]
+    cover_raw = bl.score(raw.loc[later], ["blend", "nwp_mean"]).loc["blend", "cover80"]
+    cover_fixed = bl.score(fixed.loc[later], ["blend", "nwp_mean"]).loc["blend", "cover80"]
+    assert cover_raw < 0.75
+    assert abs(cover_fixed - 0.8) < abs(cover_raw - 0.8)
+    assert (fixed.loc[later, "blend_spread_factor"] > 1).all()
+    pd.testing.assert_series_equal(raw["blend_temp"], fixed["blend_temp"])
