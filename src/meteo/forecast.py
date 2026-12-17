@@ -47,7 +47,8 @@ def input_bias(
     if len(shared) < min_overlap:
         return pd.Series(0.0, index=list(BIAS_VARS))
     diff = other.loc[shared, list(BIAS_VARS)] - reference.loc[shared, list(BIAS_VARS)]
-    return diff.mean().fillna(0.0)
+    # Each variable needs `min_overlap` values present in both sources, not only shared timestamps.
+    return diff.mean().where(diff.count() >= min_overlap, 0.0).fillna(0.0)
 
 
 def correct_bias(df: pd.DataFrame, bias: pd.Series) -> pd.DataFrame:

@@ -233,3 +233,13 @@ def test_correct_bias_keeps_a_missing_dew_point_missing():
     assert np.isnan(out["dew_point"].iloc[0])  # left for quality_control, not invented as 100% humidity
     assert out["dew_point"].iloc[1] == 21.0  # still capped at the temperature
     assert out["dew_point"].iloc[2] == 18.0
+
+
+def test_input_bias_needs_enough_shared_values_in_each_column():
+    idx = pd.date_range("2024-01-01", periods=10, freq="D", tz="UTC")
+    ref = pd.DataFrame(0.0, index=idx, columns=list(fc.BIAS_VARS))
+    other = ref + 2.0
+    other.loc[idx[:8], "pressure"] = np.nan  # only 2 shared pressure values
+    bias = fc.input_bias(ref, other, window=30, min_overlap=7)
+    assert bias["temp"] == pytest.approx(2.0)
+    assert bias["pressure"] == 0.0
