@@ -10,6 +10,12 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Added
 
+- Web app (FastAPI + HTML/JS) with the forecast and model verification pages, a JSON API and a Dockerfile (#26).
+- Forecast for any place (search), a forecast page laid out like a weather website with Open-Meteo NWP and air
+  quality, and the model's skill at each place and horizon (#24).
+- Live forecast inputs from the Open-Meteo forecast API corrected by their 30-day offset to ERA5 (#24, experiment #23).
+- Bilingual documentation (English and Vietnamese) organised by Diátaxis, a command line reference, Vietnamese READMEs
+  and contributor guides (#43).
 - Weather forecast page for end users: current conditions, hourly and 7-day outlook and the project's ML forecast
   with its local skill (#21).
 - Seasonal error analysis, reliability diagram, cost-loss curve and a Vietnamese explainer (`docs/GIAI-THICH.md`)
