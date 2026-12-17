@@ -269,6 +269,7 @@ def test_search_without_results_or_with_network_error(page, monkeypatch):
     at.sidebar.text_input[0].input("Huế").run()
     assert not at.exception
     assert "Không tìm được địa điểm" in at.sidebar.error[0].value
+    assert not any("Không tìm thấy" in c.value for c in at.sidebar.caption), "an error is not 'no results'"
     assert page.calls[-1] == "hanoi", "the forecast keeps showing the current place"
 
 
