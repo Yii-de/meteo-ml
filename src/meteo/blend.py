@@ -315,7 +315,10 @@ def blend_design_end(cfg: dict) -> tuple[pd.Timestamp, str]:
 
 
 def leaderboard(scores: Mapping[tuple[str, int], pd.DataFrame]) -> pd.DataFrame:
-    """One row per (city, horizon, source), ranked by temperature CRPS within each city and horizon (1 = best).
+    """One row per (city, horizon, source), ranked by `crps_skill` within each city and horizon (1 = best).
+
+    The rank uses the skill against `nwp_mean` on each source's own days, not the raw CRPS: sources cover different
+    periods, and a raw score from a short or easy period would rank unfairly high.
 
     Sources without a single forecast in the period (`n == 0`, e.g. a model whose archive starts later) are left out.
     """
@@ -324,7 +327,7 @@ def leaderboard(scores: Mapping[tuple[str, int], pd.DataFrame]) -> pd.DataFrame:
         df = table[table["n"] > 0].reset_index()
         df.insert(0, "horizon", horizon)
         df.insert(0, "city", city)
-        df["rank"] = df["crps"].rank(method="min").astype(int)
+        df["rank"] = df["crps_skill"].rank(method="min", ascending=False).astype(int)
         frames.append(df)
     if not frames:
         return pd.DataFrame()
@@ -422,8 +425,8 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
             "period": period,
             "holdout_start": str(cfg["holdout_start"]),
             "blend_design_end": f"{end:%Y-%m-%d}",
-            "train_min": args.train_min,
-            "window": args.window,
+            "train_min": args.train_min or int(cfg.get("blend", {}).get("train_min", 365)),
+            "window": args.window or cfg.get("blend", {}).get("window"),
             "foundation": args.foundation,
         }
         (out / f"blend_leaderboard_{tag}.json").write_text(json.dumps(meta, indent=2))
