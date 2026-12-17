@@ -28,8 +28,10 @@ CONTEXT_DAYS = 512
 Predictor = Callable[[list[np.ndarray], int], np.ndarray]
 
 
-def chronos_predictor(model_id: str = FOUNDATION_MODELS["chronos"], batch_size: int = 64) -> Predictor:
-    """Median forecasts from a Chronos(-Bolt) checkpoint on CPU."""  # pragma: no cover - needs torch + weights
+def chronos_predictor(  # pragma: no cover - needs torch and downloaded weights
+    model_id: str = FOUNDATION_MODELS["chronos"], batch_size: int = 64
+) -> Predictor:
+    """Median forecasts from a Chronos(-Bolt) checkpoint on CPU."""
     import torch
     from chronos import BaseChronosPipeline
 
