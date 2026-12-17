@@ -57,7 +57,9 @@ def correct_bias(df: pd.DataFrame, bias: pd.Series) -> pd.DataFrame:
         out[col] = out[col] - b
     out["humidity"] = out["humidity"].clip(0.0, 100.0)
     out[["wind_speed", "radiation"]] = out[["wind_speed", "radiation"]].clip(lower=0.0)
-    out["dew_point"] = out[["dew_point", "temp"]].min(axis=1)
+    # Cap the dew point at the temperature, but leave a missing dew point missing for quality_control.
+    over = out["dew_point"] > out["temp"]
+    out.loc[over, "dew_point"] = out.loc[over, "temp"]
     return out
 
 
