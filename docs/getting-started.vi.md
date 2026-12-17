@@ -35,7 +35,6 @@ python -m meteo.blend --all --foundation               # bảng xếp hạng -> 
 
 ```bash
 uvicorn meteo.api:app --reload                         # web app tại http://127.0.0.1:8000 (tài liệu API ở /api/docs)
-streamlit run app.py                                   # bản Streamlit tại http://localhost:8501
 docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
 ```
 

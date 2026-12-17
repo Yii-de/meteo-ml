@@ -13,7 +13,7 @@ Khi có khác biệt, [bản tiếng Anh](CONTRIBUTING.md) là bản có hiệu 
 | 2. Feature, EDA & Phân tích lỗi | `src/meteo/features.py`, `src/meteo/labels.py`, `src/meteo/analysis.py`, `notebooks/eda.ipynb`, `tests/test_features.py`, `tests/test_analysis.py` |
 | 3. Mô hình & Baseline | `src/meteo/models.py`, `tests/test_models.py` |
 | 4. Kiểm định, Metric & Quyết định | `src/meteo/validation.py`, `src/meteo/metrics.py`, `src/meteo/decision.py`, `tests/test_validation.py` |
-| 5. Dashboard & Tài liệu | `app.py`, `README.md`, `docs/` (trừ `docs/CONTRACTS.md`) |
+| 5. Web app & Tài liệu | `src/meteo/api.py`, `src/meteo/dashboard.py`, `web/`, `README.md`, `docs/` (trừ `docs/CONTRACTS.md`) |
 
 File dùng chung:
 

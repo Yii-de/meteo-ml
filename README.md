@@ -46,12 +46,13 @@ forecast.
   that nothing changes.
 - **Honest evaluation**: walk-forward validation with an embargo, one holdout scored once, and every model compared
   with Persistence and Climatology.
-- **Apps**: a web app (FastAPI + HTML/JS, JSON API documented at `/api/docs`) and a Streamlit version, each with two
-  pages sharing the selected place (any place can be searched):
-  - **Forecast**, like a weather website: current conditions, the next 24 hours, the 7-day outlook and air quality
-    from Open-Meteo, plus this project's ML forecast for the next 3 days with its error at each horizon;
-  - **Model verification**: walk-forward results of every model on the Design period, per-fold metrics and feature
-    importance.
+- **Web app** (FastAPI + HTML/JS, JSON API documented at `/api/docs`): the one place to see the results, for the
+  four cities.
+  - **Forecast**: today's run of every NWP / AI model, their raw mean, the blend with its 80% interval and the ERA5
+    machine-learning forecast for the next 5 days;
+  - **Benchmark**: the Design-period leaderboard of every source by city and lead time;
+  - **Model check**: walk-forward results of the ERA5 models, with errors by season, the reliability of the rain
+    probability and its cost-loss economic value.
 
 ## Results so far
 
@@ -97,7 +98,6 @@ python -m meteo.pipeline --all
 
 # Apps
 uvicorn meteo.api:app --reload                          # web app at http://127.0.0.1:8000
-streamlit run app.py                                    # Streamlit version at http://localhost:8501
 docker build -t meteo-ml . && docker run -p 8000:8000 -v meteo-data:/app/data meteo-ml
 
 # Benchmark and blend
@@ -119,8 +119,8 @@ that change results (cities, horizons, rain threshold, holdout, walk-forward win
 | Validation | `meteo.validation` | Walk-forward with embargo `gap >= horizon`; Design (`< 2025-01-01`) vs Holdout |
 | Evaluation | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill scores · Brier, PR-AUC, CSI · cost-loss economic value |
 | Live forecast | `meteo.forecast` | models retrained on all published ERA5 days; ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5 (#23) |
-| Places and NWP | `meteo.locations`, `meteo.nwp` | any place through Open-Meteo geocoding; current, hourly and daily NWP and air quality for the forecast page |
-| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend |
+| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend, live blend of today's runs |
+| Web app | `meteo.api`, `meteo.dashboard`, `web/` | FastAPI endpoints and the three result pages |
 
 Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/) for the evaluation rules, and
 [concepts for newcomers](https://yii-de.github.io/meteo-ml/explanation/concepts/) for a plain-language introduction.
@@ -129,10 +129,8 @@ Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology
 
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
-               locations · nwp · ui · api · dashboard
+               nwp_archive · foundation · blend · api · dashboard
 web/           web app front end (HTML/CSS/JS, Plotly.js) served by meteo.api (FastAPI); Dockerfile to run it
-app.py         Streamlit entry point (navigation)
-pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis
 docs/          documentation site (MkDocs, English and Vietnamese): how-to guides, explanation, reference
 tests/         pytest suite (offline, synthetic data)
