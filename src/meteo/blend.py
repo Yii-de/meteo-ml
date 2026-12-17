@@ -337,6 +337,16 @@ def blend_design_end(cfg: dict) -> tuple[pd.Timestamp, str]:
     return era5_end, "holdout_start (ERA5 holdout not released yet)"
 
 
+def blend_settings(cfg: dict, train_min: int | None = None, window: int | None = None) -> tuple[int, int | None]:
+    """`train_min` and `window` to use: the given values, or `blend:` in config.yaml when they are None."""
+    blend_cfg = cfg.get("blend", {})
+    if train_min is None:
+        train_min = int(blend_cfg.get("train_min", 365))
+    if window is None:
+        window = blend_cfg.get("window")
+    return train_min, None if window is None else int(window)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # CLI
 
@@ -374,9 +384,7 @@ def run(
     from meteo.data import load_weather
     from meteo.nwp_archive import NWP_MODELS, load_nwp_runs
 
-    blend_cfg = cfg.get("blend", {})
-    train_min = train_min or int(blend_cfg.get("train_min", 365))
-    window = window or blend_cfg.get("window")
+    train_min, window = blend_settings(cfg, train_min, window)
     nwp_models = models or list(NWP_MODELS)
     weather = load_weather(city, cfg, "1d")
     if not include_holdout:
@@ -445,6 +453,7 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
         out.mkdir(exist_ok=True)
         tag = "holdout" if args.include_holdout else "design"
         leaderboard(scores).to_csv(out / f"blend_leaderboard_{tag}.csv", index=False)
+        train_min, window = blend_settings(cfg, args.train_min, args.window)
         commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
         meta = {
             "created_at": pd.Timestamp.now(tz="UTC").isoformat(),
@@ -452,8 +461,8 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
             "period": period,
             "holdout_start": str(cfg["holdout_start"]),
             "blend_design_end": f"{end:%Y-%m-%d}",
-            "train_min": args.train_min or int(cfg.get("blend", {}).get("train_min", 365)),
-            "window": args.window or cfg.get("blend", {}).get("window"),
+            "train_min": train_min,
+            "window": window,
             "foundation": args.foundation,
         }
         (out / f"blend_leaderboard_{tag}.json").write_text(json.dumps(meta, indent=2))
