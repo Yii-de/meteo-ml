@@ -52,7 +52,7 @@ relative_files = true
 
 [tool.coverage.report]
 # Ratchet: raise this as coverage grows; never lower it. Changed lines are held to 90% by diff-cover in CI.
-fail_under = 75
+fail_under = 95
 show_missing = true
 skip_covered = true
 
