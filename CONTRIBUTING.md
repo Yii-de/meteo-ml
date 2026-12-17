@@ -1,3 +1,5 @@
+**English** · [Tiếng Việt](CONTRIBUTING.vi.md)
+
 # Contributing to meteo-ml
 
 Welcome! This project is built by a 5-person team following strict engineering and ML methodology discipline.
