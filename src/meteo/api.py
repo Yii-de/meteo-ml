@@ -57,11 +57,26 @@ def cached(key: tuple, ttl: float, compute: Callable[[], Any]) -> Any:
             return hit[1]
         value = compute()
         _cache[key] = (time.monotonic() + ttl, value)
-        return value
+    _evict_expired()
+    return value
+
+
+def _evict_expired() -> None:
+    """Drop expired entries and their idle locks, so a long-running server does not keep every key ever asked."""
+    now = time.monotonic()
+    with _locks_guard:
+        for key in [k for k, (expires, _) in list(_cache.items()) if expires <= now]:
+            lock = _locks.get(key)
+            if lock is None or lock.acquire(blocking=False):
+                _cache.pop(key, None)
+                _locks.pop(key, None)
+                if lock is not None:
+                    lock.release()
 
 
 def clear_cache() -> None:
     _cache.clear()
+    _locks.clear()
 
 
 # ---------------------------------------------------------------------------------------------------------------
