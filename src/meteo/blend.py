@@ -172,8 +172,14 @@ def walk_forward_blend(
     rain_threshold_mm: float = 1.0,
     train_min: int = 365,
     test_size: int = 30,
+    ensemble: list[str] | None = None,
 ) -> pd.DataFrame:
-    """Out-of-sample forecasts of every source and of the blend, one row per test day."""
+    """Out-of-sample forecasts of every source and of the blend, one row per test day.
+
+    `ensemble` (default: all `models`) are the sources averaged into `nwp_mean`, e.g. only the NWP models when a
+    foundation model is also blended.
+    """
+    ensemble = models if ensemble is None else ensemble
     threshold = rain_threshold_mm
     rows = []
     for fold, (train_idx, test_idx) in enumerate(
@@ -207,9 +213,10 @@ def walk_forward_blend(
         for m in models:
             out[f"{m}_temp"] = test[f"{m}_temp"]
             out[f"{m}_rain"] = (test[f"{m}_precip"] > threshold).astype(float).where(test[f"{m}_precip"].notna())
-        model_temps = test[[f"{m}_temp" for m in used]]
-        out["nwp_mean_temp"] = model_temps.mean(axis=1)
-        out["nwp_mean_rain"] = (test[[f"{m}_precip" for m in used]] > threshold).mean(axis=1)
+        members = [m for m in used if m in ensemble] or used
+        out["nwp_mean_temp"] = test[[f"{m}_temp" for m in members]].mean(axis=1)
+        rain = test[[f"{m}_precip" for m in members]]
+        out["nwp_mean_rain"] = rain.gt(threshold).astype(float).where(rain.notna()).mean(axis=1)
         out["blend_temp"] = mu
         out["blend_sigma"] = sigma
         out["blend_rain"] = logit.predict_proba(xr)[:, 1] if logit is not None else clim.rain(test.index)

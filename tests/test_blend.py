@@ -143,3 +143,16 @@ def test_walk_forward_blend_with_too_little_data(setup):
     weather, nwp = setup
     table = bl.source_table(weather, nwp, horizon=1).iloc[:150]
     assert bl.walk_forward_blend(table, weather, ["good"], 1, train_min=200, test_size=60).empty
+
+
+def test_nwp_mean_averages_only_the_ensemble_and_skips_missing_rain(setup):
+    weather, nwp = setup
+    nwp["good"].loc[nwp["good"].index[400:], "precip_d1"] = np.nan
+    table = bl.source_table(weather, nwp, horizon=1)
+    preds = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, train_min=200, test_size=60, ensemble=["noisy"])
+    pd.testing.assert_series_equal(preds["nwp_mean_temp"], preds["noisy_temp"], check_names=False)
+    late = preds.index[preds.index >= nwp["good"].index[400]]
+    pd.testing.assert_series_equal(preds.loc[late, "nwp_mean_rain"], preds.loc[late, "noisy_rain"], check_names=False)
+    both = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, train_min=200, test_size=60)
+    # "good" has no rain forecast on the late days, so the share of wet models is the other model alone.
+    pd.testing.assert_series_equal(both.loc[late, "nwp_mean_rain"], both.loc[late, "noisy_rain"], check_names=False)
