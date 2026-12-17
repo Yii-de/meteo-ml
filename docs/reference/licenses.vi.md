@@ -16,10 +16,9 @@ GPL / AGPL / LGPL (xem `.github/workflows/ci.yml`, job *Licences*).
 | requests | Apache-2.0 | tải dữ liệu Open-Meteo / NOAA |
 | PyArrow | Apache-2.0 | cache Parquet |
 | PyYAML | MIT | `config.yaml` |
-| Streamlit | Apache-2.0 | ứng dụng Streamlit |
-| Plotly (Python) | MIT | biểu đồ |
 | FastAPI | MIT | web API |
 | Uvicorn | BSD-3-Clause | web server |
+| threadpoolctl | BSD-3-Clause | một luồng BLAS cho bộ trộn trực tiếp |
 | certifi, tqdm (phụ thuộc gián tiếp) | MPL-2.0 (tqdm: MPL-2.0 AND MIT) | chứng chỉ TLS, thanh tiến trình |
 | pytest, pytest-cov, pytest-socket, ruff | MIT | chỉ dùng khi phát triển |
 | diff-cover | Apache-2.0 | chỉ dùng khi phát triển |
@@ -39,7 +38,7 @@ thành phần Apache-2.0 phải giữ file `NOTICE` của chúng. Không có th�
 
 | Dữ liệu | Giấy phép / điều khoản | Ghi chú |
 |---|---|---|
-| Các API Open-Meteo (archive, forecast, previous runs, geocoding, air quality) | Dữ liệu: **CC BY 4.0**; API miễn phí chỉ dùng **phi thương mại** | Mọi trang hiển thị dữ liệu phải ghi "Weather data by Open-Meteo.com" kèm link. Triển khai thương mại cần gói API trả phí của Open-Meteo. |
+| Các API Open-Meteo (archive, forecast, previous runs) | Dữ liệu: **CC BY 4.0**; API miễn phí chỉ dùng **phi thương mại** | Mọi trang hiển thị dữ liệu phải ghi "Weather data by Open-Meteo.com" kèm link. Triển khai thương mại cần gói API trả phí của Open-Meteo. |
 | ERA5 / ERA5-Land (qua Open-Meteo) | Giấy phép Copernicus Climate Change Service | Phải ghi nguồn Copernicus / ECMWF (*to verify* câu chữ chính xác) |
 | Mô hình NWP qua Open-Meteo: ECMWF IFS và AIFS, NOAA GFS và GraphCast-GFS, DWD ICON, JMA GSM, UK Met Office, Canada GEM | Open-Meteo cung cấp theo CC BY 4.0; mỗi cơ quan khí tượng có điều khoản dữ liệu mở riêng | *to verify* theo từng nơi trước khi nêu tên đầu ra của một mô hình trên trang công khai |
 | Dữ liệu trạm NOAA GHCN-Daily (#30) | Dữ liệu của Chính phủ Mỹ; một số trạm ngoài Mỹ chịu hạn chế WMO Resolution 40 | *to verify* trong readme GHCN-Daily trước khi phân phối lại file trạm |
