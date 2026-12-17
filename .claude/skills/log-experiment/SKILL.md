@@ -1,33 +1,40 @@
 ---
 name: log-experiment
-description: Run and record a meteo-ml experiment (feature, model, calibration, threshold) on the design period and file it as an Experiment issue. Use when comparing configurations, tuning, or when asked "ghi lại thử nghiệm", "log this experiment".
+description: Run and record a meteo-ml experiment (new forecast source, blend method, calibration, feature, model) on the design period and file it as an Experiment issue. Use when comparing configurations, tuning, or when asked "ghi lại thử nghiệm", "log this experiment".
 ---
 
 # Log an experiment
 
-`CONTRIBUTING.md` requires selecting on the design period only and recording how many configurations were tried.
+`CONTRIBUTING.md` requires selecting on the Design period only and recording how many configurations were tried.
 
-1. **Before running**, write down the hypothesis (which meteorological signal, and why) and the design: cities,
-   timeframes, tasks, horizons, and exactly which configurations are compared. Count them now.
+1. **Before running**, write down the hypothesis (which meteorological or statistical signal, and why) and the
+   design: cities, leads (1-5 days), tasks (temp / rain), sources, and exactly which configurations are compared.
+   Count them now.
 
-2. **Run on the design period only.** The default pipeline already cuts data at `holdout_start`:
+2. **Run on the Design period only.** Both CLIs cut data at `holdout_start` by default:
    ```bash
-   python -m meteo.pipeline --city <city> --tf <tf> --task <task>     # never --include-holdout
-   python -m meteo.pipeline --all                                     # every city x tf x task
+   python -m meteo.blend --all [--foundation]        # every city x lead 1-5 -> results/blend_leaderboard_design.csv
+   python -m meteo.blend --city dalat --horizon 3    # one cell
+   python -m meteo.pipeline --all                    # ERA5-only ML track
    ```
-   For variants not exposed by the CLI, call `meteo.pipeline.run_all` / `run_batch` from a notebook or a
-   scratch script with a modified `cfg`, and write outputs to a scratch folder, not `results/`.
-   Keep the `*_meta.json` files: they record the config, folds and git commit.
+   Never pass `--include-holdout`. For variants the CLI does not expose (another blend predictor, a different
+   `train_min`), call `meteo.blend.walk_forward_blend` / `score` from a notebook or scratch script and write
+   outputs to a scratch folder, not `results/`. Keep the `*.json` metadata (git commit, period, options).
 
-3. **Compare against both baselines**: Persistence and Climatology, with skill scores (temp) or
-   Brier Skill Score, PR-AUC, CSI (rain).
+3. **Compare against the right references**
+   - **Headline**: skill against the raw multi-model mean `nwp_mean` on the same days (`crps_skill` for
+     temperature, `bss` for rain). A blend or source that does not beat `nwp_mean` is not useful to a user.
+   - **Contract**: also report Persistence and Climatology (`docs/CONTRACTS.md` §4).
+   - For temperature distributions, report CRPS and the 80% interval coverage (`cover80`, ideally ~0.80).
+   - State each source's coverage (first day, days scored, `n`): short archives are not comparable with long ones.
+   - Foundation models may have seen the evaluation years in pretraining: label their scores as an upper bound.
 
 4. **File the Experiment issue** with `.github/ISSUE_TEMPLATE/experiment.yml` (label `experiment`):
    ```bash
    gh issue create --label experiment --title "[Exp] <short idea>" --body-file <body.md>
    ```
-   The body follows the template sections: Hypothesis, Experiment design, Methodology checklist (all three boxes
-   ticked truthfully), Results with design-period tables, **number of configurations tried**, and a conclusion.
-   Negative or neutral results are kept, not deleted.
+   The body follows the template: Hypothesis, Experiment design, Methodology checklist (all boxes ticked
+   truthfully), Results with Design-period tables, **number of configurations tried**, and a conclusion.
+   Negative or neutral results are kept, not deleted. Write in Vietnamese with "tôi" / "bạn".
 
-5. Link the experiment issue from the PR that adopts (or rejects) the change.
+5. Link the experiment issue from the PR that adopts (or rejects) the change, and from the roadmap (#39).
