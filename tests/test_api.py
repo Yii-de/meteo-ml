@@ -196,7 +196,10 @@ def test_cache_keeps_an_expired_entry_while_it_is_being_recomputed(monkeypatch):
     assert ("busy",) in api._cache and ("busy",) in api._locks
 
 
-@pytest.mark.parametrize(("path", "script"), [("/", "/static/js/forecast.js"), ("/model", "/static/js/model.js")])
+@pytest.mark.parametrize(
+    ("path", "script"),
+    [("/", "/static/js/forecast.js"), ("/benchmark", "/static/js/benchmark.js"), ("/model", "/static/js/model.js")],
+)
 def test_pages_and_their_assets_are_served(client, path, script):
     page = client.get(path)
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]

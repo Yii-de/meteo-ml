@@ -13,11 +13,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">🌤️ Meteo ML</a>
-      <nav class="nav"><a href="/">Dự báo</a><a href="/model">Kiểm chứng mô hình</a></nav>
-      <div class="search">
-        <input id="search" type="search" placeholder="Tìm địa điểm: Huế, Sa Pa, Tokyo…" autocomplete="off" aria-label="Tìm địa điểm">
-        <ul id="results" class="results" role="listbox" hidden></ul>
-      </div>
+      <nav class="nav"><a href="/">Dự báo</a><a href="/benchmark">Bảng xếp hạng</a><a href="/model">Kiểm chứng mô hình</a></nav>
     </div>
   </header>
 
@@ -27,7 +23,7 @@
     <section class="card">
       <div class="card-head">
         <div><h2 id="title">Kiểm chứng mô hình</h2>
-          <div class="muted small" id="subtitle">Walk-forward trên giai đoạn design: mô hình luôn chỉ học từ quá khứ.</div></div>
+          <div class="muted small" id="subtitle">Các mô hình học trên ERA5, walk-forward trên giai đoạn Design: mô hình luôn chỉ học từ quá khứ.</div></div>
       </div>
       <div class="controls">
         <div class="control"><label>Dữ liệu</label>

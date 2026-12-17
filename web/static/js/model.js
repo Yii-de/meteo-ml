@@ -1,7 +1,6 @@
-// Model verification page: walk-forward results of every model on the Design period for the selected place.
+// Model verification page: walk-forward results of the ERA5 models on the Design period for the selected city.
 import {
-  api, baseLayout, css, currentPlace, esc, fmt, initSearch, legend, placeParams, plot, renderPlaceChips, series,
-  setNavActive,
+  api, baseLayout, css, currentCity, esc, fmt, legend, plot, renderCityChips, series, setNavActive,
 } from "./common.js";
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +37,7 @@ const KPIS = {
 };
 
 const state = { tf: "1d", task: "temp", horizon: null, model: null };
-let place;
+let city;
 let token = 0;
 
 function segment(id, key) {
@@ -56,7 +55,7 @@ function segment(id, key) {
   sync();
   return sync;
 }
-const syncTf = segment("tf", "tf");
+segment("tf", "tf");
 segment("task", "task");
 $("horizon").addEventListener("change", () => {
   const h = Number($("horizon").value);
@@ -72,24 +71,16 @@ $("model").addEventListener("change", () => {
 
 async function load() {
   const mine = ++token;
-  const hourlyOk = Boolean(place.key);
-  $("tf").querySelector('[data-v="1h"]').disabled = !hourlyOk;
-  $("tf").querySelector('[data-v="1h"]').title = hourlyOk ? "" : "Dữ liệu theo giờ chỉ có cho 4 thành phố có sẵn";
-  if (!hourlyOk && state.tf === "1h") {
-    state.tf = "1d";
-    state.horizon = null;
-    syncTf();
-  }
   $("horizon-label").textContent = state.tf === "1d" ? "Dự báo trước (ngày)" : "Dự báo trước (giờ)";
-  $("title").textContent = `Kiểm chứng mô hình · ${place.name}`;
-  document.title = `Kiểm chứng mô hình · ${place.name}`;
+  $("title").textContent = `Kiểm chứng mô hình · ${city.name}`;
+  document.title = `Kiểm chứng mô hình · ${city.name}`;
 
   const content = $("content");
   if (content.querySelector(".kpis")) content.classList.add("loading");
-  else content.innerHTML = `<div class="notice"><span class="spinner"></span>Đang chạy walk-forward cho ${esc(place.name)}… (lần đầu mất vài giây đến một phút)</div>`;
+  else content.innerHTML = `<div class="notice"><span class="spinner"></span>Đang chạy walk-forward cho ${esc(city.name)}… (lần đầu mất vài giây đến một phút)</div>`;
   try {
     const data = await api("/api/model-check", {
-      ...placeParams(place), tf: state.tf, task: state.task, horizon: state.horizon, model: state.model,
+      city: city.key, tf: state.tf, task: state.task, horizon: state.horizon, model: state.model,
     });
     if (mine !== token) return;
     state.horizon = data.horizon;
@@ -176,6 +167,9 @@ function render(d) {
         <span class="muted small">trên 0 là tốt hơn</span></div>
         ${legend(d.models.filter((m) => m !== "climatology").map((m) => [NAME[m], color(m)]))}<div id="chart-fold-skill" class="chart"></div></div>
     </div>
+    <div class="card" style="margin-top:1.25rem"><div class="card-head"><h2>Chẩn đoán · ${NAME[d.model]}</h2>
+      <span class="muted small">${d.task === "rain" ? "sai số theo mùa, độ tin cậy của xác suất mưa và giá trị kinh tế" : "sai số theo mùa và theo tháng"}</span></div>
+      <div id="diagnostics"></div></div>
     <div class="card" style="margin-top:1.25rem"><div class="card-head"><h2>Feature quan trọng nhất · ${NAME[d.model]}</h2>
       <span class="muted small">${d.model === "lightgbm" ? "gain" : "|hệ số| trên feature chuẩn hoá"}, trung bình qua các fold</span></div>
       <div id="importance"></div></div>
@@ -194,6 +188,7 @@ function render(d) {
   };
   drawSeries(d);
   drawFolds(d, foldRows);
+  drawDiagnostics(d);
   drawImportance(d);
 }
 
@@ -297,17 +292,62 @@ function drawImportance(d) {
   }));
 }
 
+// Errors by season and month for every task; for rain also the reliability diagram and the cost-loss value curve.
+const SEASON = { rainy: "Mùa mưa", dry: "Mùa khô" };
+function drawDiagnostics(d) {
+  const diag = d.diagnostics;
+  const err = d.task === "temp" ? "mae" : "brier";
+  const errName = d.task === "temp" ? "MAE (°C)" : "Brier";
+  const seasons = diag.by_season.map((r) => `<div class="kpi"><div class="k">${SEASON[r.season] ?? r.season}</div>
+    <div class="v">${fmt.num(r[err], d.task === "temp" ? 2 : 3)}</div><div class="d">${errName} · ${r.n.toLocaleString("vi-VN")} ngày</div></div>`);
+  const rain = d.task === "rain";
+  $("diagnostics").innerHTML = `
+    <div class="kpis">${seasons.join("")}${rain ? `<div class="kpi"><div class="k"><abbr title="Expected Calibration Error: chênh lệch trung bình giữa xác suất dự báo và tần suất mưa thật">ECE</abbr></div>
+      <div class="v">${fmt.num(diag.ece, 3)}</div><div class="d">càng gần 0 càng đáng tin</div></div>` : ""}</div>
+    <div class="${rain ? "grid-2" : ""}" style="margin-top:1rem">
+      <div><h3 class="small">${errName} theo tháng</h3><div id="chart-month" class="chart"></div></div>
+      ${rain ? `<div><h3 class="small">Độ tin cậy của xác suất mưa</h3><div id="chart-reliability" class="chart"></div></div>` : ""}
+    </div>
+    ${rain ? `<div style="margin-top:1rem"><h3 class="small">Giá trị kinh tế theo tỷ lệ chi phí/thiệt hại (C/L)</h3>
+      <div class="muted small">1 là dự báo hoàn hảo, 0 là không hơn nhìn khí hậu. Ví dụ C/L = 0,2: che hàng tốn 2, mưa làm hỏng 10.</div>
+      <div id="chart-costloss" class="chart"></div></div>` : ""}`;
+  const c = color(d.model);
+  plot($("chart-month"), () => ({
+    data: [{ x: diag.by_month.map((r) => r.month), y: diag.by_month.map((r) => r[err]), type: "bar", width: 0.6,
+      marker: { color: c, cornerradius: 4 }, hovertemplate: `Tháng %{x}: %{y:.3f}<extra></extra>` }],
+    layout: baseLayout({ hovermode: "closest", xaxis: { tickvals: [...Array(12).keys()].map((i) => i + 1) }, yaxis: { rangemode: "tozero" } }),
+  }));
+  if (!rain) return;
+  const bins = diag.reliability.filter((b) => b.n > 0);
+  plot($("chart-reliability"), () => ({
+    data: [
+      { x: [0, 1], y: [0, 1], mode: "lines", line: { color: css("--axis"), width: 1.5, dash: "dash" }, hoverinfo: "skip" },
+      { x: bins.map((b) => b.mean_proba), y: bins.map((b) => b.observed_freq), mode: "lines+markers", line: { color: c, width: 2 },
+        marker: { size: bins.map((b) => 8 + 10 * Math.sqrt(b.n / Math.max(...bins.map((x) => x.n)))), color: c, line: { color: css("--surface"), width: 2 } },
+        customdata: bins.map((b) => b.n), hovertemplate: "Dự báo %{x:.0%} → mưa thật %{y:.0%} (%{customdata} ngày)<extra></extra>" },
+    ],
+    layout: baseLayout({ hovermode: "closest", xaxis: { range: [0, 1], tickformat: ".0%", title: { text: "Xác suất dự báo" } },
+      yaxis: { range: [0, 1], tickformat: ".0%", title: { text: "Tần suất mưa thật" } } }),
+  }));
+  plot($("chart-costloss"), () => ({
+    data: [{ x: diag.cost_loss.map((r) => r.ratio), y: diag.cost_loss.map((r) => r.economic_value), mode: "lines+markers",
+      line: { color: c, width: 2 }, marker: { size: 8, color: c, line: { color: css("--surface"), width: 2 } },
+      hovertemplate: "C/L %{x:.2f}: giá trị %{y:.2f}<extra></extra>" }],
+    layout: baseLayout({ hovermode: "closest", xaxis: { title: { text: "C/L" } },
+      yaxis: { zeroline: true, zerolinecolor: css("--axis"), range: [Math.min(-0.2, ...diag.cost_loss.map((r) => r.economic_value ?? 0)), 1] } }),
+  }));
+}
+
 setNavActive();
-initSearch();
 async function boot() {
-  place = await currentPlace();
-  renderPlaceChips($("places"), place);
+  city = await currentCity();
+  await renderCityChips($("places"), city);
   load();
 }
-window.addEventListener("placechange", (e) => {
-  place = e.detail;
+window.addEventListener("citychange", async (e) => {
+  city = e.detail;
   state.model = null;
-  renderPlaceChips($("places"), place);
+  await renderCityChips($("places"), city);
   load();
 });
 boot().catch((err) => ($("content").innerHTML = `<div class="notice error">${esc(err.message)}</div>`));
