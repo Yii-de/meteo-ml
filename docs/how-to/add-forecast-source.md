@@ -1,10 +1,5 @@
 # Add a forecast source to the benchmark
 
-!!! note
-    The benchmark modules (`meteo.nwp_archive`, `meteo.foundation`, `meteo.blend`) arrive with
-    [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40). This page describes how to add a source once it
-    is merged.
-
 Any forecast can join the leaderboard: an NWP or AI model served by Open-Meteo, a model you run yourself, or a
 statistical method. It only has to honour one contract.
 

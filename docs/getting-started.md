@@ -24,8 +24,6 @@ predictions and a `*_meta.json` file (config, folds, git commit) to `results/`. 
 
 ## Run the benchmark and the blend
 
-Available once [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40) is merged:
-
 ```bash
 python -m meteo.nwp_archive --all                      # archived NWP / AI forecasts by lead, cached in data/
 pip install -e ".[foundation]"                         # optional: PyTorch + Chronos-Bolt, CPU is enough

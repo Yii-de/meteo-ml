@@ -1,9 +1,5 @@
 # Thêm một nguồn dự báo vào benchmark
 
-!!! note
-    Các module benchmark (`meteo.nwp_archive`, `meteo.foundation`, `meteo.blend`) có trong
-    [pull request #40](https://github.com/Yii-de/meteo-ml/pull/40). Trang này mô tả cách thêm nguồn sau khi PR đó được merge.
-
 Mọi dự báo đều có thể lên bảng xếp hạng: một mô hình NWP hoặc AI có trên Open-Meteo, một mô hình bạn tự chạy, hay
 một phương pháp thống kê. Nó chỉ cần tuân theo một contract.
 
