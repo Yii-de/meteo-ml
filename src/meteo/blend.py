@@ -315,10 +315,13 @@ def blend_design_end(cfg: dict) -> tuple[pd.Timestamp, str]:
 
 
 def leaderboard(scores: Mapping[tuple[str, int], pd.DataFrame]) -> pd.DataFrame:
-    """One row per (city, horizon, source), ranked by temperature CRPS within each city and horizon (1 = best)."""
+    """One row per (city, horizon, source), ranked by temperature CRPS within each city and horizon (1 = best).
+
+    Sources without a single forecast in the period (`n == 0`, e.g. a model whose archive starts later) are left out.
+    """
     frames = []
     for (city, horizon), table in scores.items():
-        df = table.reset_index()
+        df = table[table["n"] > 0].reset_index()
         df.insert(0, "horizon", horizon)
         df.insert(0, "city", city)
         df["rank"] = df["crps"].rank(method="min").astype(int)
