@@ -1,0 +1,42 @@
+# Getting started
+
+Python 3.11 or newer. No API key is needed: data comes from the free Open-Meteo APIs and is cached in `data/`.
+
+```bash
+git clone https://github.com/Yii-de/meteo-ml.git
+cd meteo-ml
+python -m venv .venv && source .venv/bin/activate     # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+pytest                                                 # offline unit tests, no network
+```
+
+## Run the ERA5 pipeline
+
+```bash
+python -m meteo.data --all                             # download and cache ERA5 for every city in config.yaml
+python -m meteo.pipeline --city hanoi --tf 1d --task rain
+python -m meteo.pipeline --all                         # every city x timeframe x task
+```
+
+Each run prints the Design-period table (every model with its skill against Persistence and Climatology) and writes
+predictions and a `*_meta.json` file (config, folds, git commit) to `results/`. The holdout period is cut off unless
+`--include-holdout` is given, which only the one-time Phase 4 run does.
+
+## Run the apps
+
+```bash
+streamlit run app.py                                   # forecast page and model verification dashboard
+```
+
+## Optional extras
+
+| Extra | Installs | For |
+|---|---|---|
+| `dev` | pytest, ruff, diff-cover | tests and linting |
+| `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
+| `docs` | MkDocs Material, mkdocstrings | this site: `mkdocs serve` |
+
+## Configuration
+
+Everything that changes results lives in `config.yaml`: cities, timeframes, horizons, the rain threshold, the holdout
+start and the walk-forward windows. Keys are frozen before the holdout run.
