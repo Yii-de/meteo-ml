@@ -1,0 +1,300 @@
+"""Benchmark archived NWP / AI-model forecasts against ERA5 and blend them into one probabilistic forecast.
+
+For each city and lead time `h` (days), every source forecasts the ERA5 daily value of day `D`:
+
+- `persistence`: the ERA5 value of day `D - h`; `climatology`: a seasonal curve fitted on ERA5 days before
+  the training cut-off (two annual harmonics, so it is smooth and needs no day-of-year table);
+- every model of `meteo.nwp_archive.NWP_MODELS`, as forecast `h` days before;
+- `nwp_mean`: the equal-weight mean of the models available that day (a raw multi-model ensemble);
+- `blend`: fitted walk-forward (expanding window, refit every `test_size` days, embargo `gap >= h`):
+  - temperature: EMOS (Gneiting et al., 2005), a Gaussian whose mean is a linear blend of the sources and whose
+    variance grows with the spread between the models; parameters minimise the CRPS on the training window;
+  - rain (`precip > rain_threshold_mm`): logistic regression on the models' rain amounts, the share of models
+    that forecast rain, persistence and the climatological rain frequency.
+
+Scores: temperature MAE, RMSE, bias and CRPS (equal to the absolute error for a single-valued forecast), and the
+share of days inside the blend's 80% interval; rain Brier score and Brier skill vs climatology.
+
+Only the Design period (`< holdout_start`) is used unless `include_holdout=True` (the one-off holdout run).
+
+    python -m meteo.blend --city hanoi --horizon 1
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+from scipy.stats import norm
+from sklearn.linear_model import LogisticRegression
+
+from meteo.validation import walk_forward_splits
+
+BASELINES: tuple[str, ...] = ("persistence", "climatology")
+MIN_MODEL_COVERAGE = 0.5  # a model enters a fold's blend only if it forecast at least this share of training days
+Z80 = norm.ppf(0.9)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Inputs
+
+
+def source_table(weather: pd.DataFrame, nwp: Mapping[str, pd.DataFrame], horizon: int) -> pd.DataFrame:
+    """One row per target day with ERA5 truth, persistence and every model's `horizon`-day forecast.
+
+    Rows run from the first day any model has a forecast to the last ERA5 day.
+    """
+    if horizon < 1:
+        raise ValueError("horizon must be >= 1")
+    obs = weather[["temp", "precip"]].asfreq("D")
+    cols = {"obs_temp": obs["temp"], "obs_precip": obs["precip"]}
+    cols["persistence_temp"] = obs["temp"].shift(horizon)
+    cols["persistence_precip"] = obs["precip"].shift(horizon)
+    for name, df in nwp.items():
+        cols[f"{name}_temp"] = df[f"temp_d{horizon}"].reindex(obs.index)
+        cols[f"{name}_precip"] = df[f"precip_d{horizon}"].reindex(obs.index)
+    table = pd.DataFrame(cols)
+    model_cols = [f"{m}_temp" for m in nwp]
+    has_model = table[model_cols].notna().any(axis=1) if model_cols else pd.Series(False, index=table.index)
+    if not has_model.any():
+        return table.iloc[:0]
+    table = table.loc[has_model.idxmax() :]
+    return table[table["obs_temp"].notna() & table["obs_precip"].notna()]
+
+
+def _harmonics(index: pd.DatetimeIndex) -> np.ndarray:
+    angle = 2 * np.pi * (index.day_of_year.to_numpy() - 1) / 365.25
+    return np.column_stack([np.ones(len(index)), np.sin(angle), np.cos(angle), np.sin(2 * angle), np.cos(2 * angle)])
+
+
+@dataclass
+class Climatology:
+    """Seasonal mean temperature and rain frequency fitted on ERA5 days before a cut-off (two annual harmonics)."""
+
+    temp_coef: np.ndarray
+    rain_coef: np.ndarray
+
+    @classmethod
+    def fit(cls, weather: pd.DataFrame, before: pd.Timestamp, rain_threshold_mm: float) -> Climatology:
+        past = weather.loc[weather.index < before, ["temp", "precip"]].dropna()
+        x = _harmonics(past.index)
+        temp_coef = np.linalg.lstsq(x, past["temp"].to_numpy(), rcond=None)[0]
+        wet = (past["precip"] > rain_threshold_mm).astype(float).to_numpy()
+        rain_coef = np.linalg.lstsq(x, wet, rcond=None)[0]
+        return cls(temp_coef, rain_coef)
+
+    def temp(self, index: pd.DatetimeIndex) -> np.ndarray:
+        return _harmonics(index) @ self.temp_coef
+
+    def rain(self, index: pd.DatetimeIndex) -> np.ndarray:
+        return np.clip(_harmonics(index) @ self.rain_coef, 0.01, 0.99)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# EMOS for temperature
+
+
+def crps_gaussian(y: np.ndarray, mu: np.ndarray, sigma: np.ndarray) -> np.ndarray:
+    """Closed-form CRPS of N(mu, sigma^2) at y (Gneiting et al., 2005)."""
+    z = (y - mu) / sigma
+    return sigma * (z * (2 * norm.cdf(z) - 1) + 2 * norm.pdf(z) - 1 / np.sqrt(np.pi))
+
+
+@dataclass
+class Emos:
+    """mu = a + X @ b, sigma^2 = exp(c) + exp(d) * spread^2, fitted by minimum mean CRPS with a small ridge on b."""
+
+    params: np.ndarray
+    ridge: float = 1e-3
+
+    @classmethod
+    def fit(cls, x: np.ndarray, spread: np.ndarray, y: np.ndarray, ridge: float = 1e-3) -> Emos:
+        k = x.shape[1]
+        design = np.column_stack([np.ones(len(x)), x])
+        ols = np.linalg.lstsq(design, y, rcond=None)[0]
+        resid_var = max(float(np.var(y - design @ ols)), 1e-3)
+        start = np.concatenate([ols, [np.log(resid_var), np.log(0.1)]])
+
+        def loss(p):
+            mu = p[0] + x @ p[1 : k + 1]
+            sigma = np.sqrt(np.exp(p[k + 1]) + np.exp(p[k + 2]) * spread**2)
+            return crps_gaussian(y, mu, sigma).mean() + ridge * np.sum(p[1 : k + 1] ** 2)
+
+        res = minimize(loss, start, method="L-BFGS-B")
+        return cls(res.x if np.isfinite(res.fun) else start, ridge)
+
+    def predict(self, x: np.ndarray, spread: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        k = x.shape[1]
+        p = self.params
+        mu = p[0] + x @ p[1 : k + 1]
+        sigma = np.sqrt(np.exp(p[k + 1]) + np.exp(p[k + 2]) * spread**2)
+        return mu, sigma
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Walk-forward
+
+
+def _filled(block: pd.DataFrame) -> pd.DataFrame:
+    """Fill a model's missing forecast with the mean of the other models that day."""
+    return block.apply(lambda col: col.fillna(block.mean(axis=1)))
+
+
+def _features(table: pd.DataFrame, models: list[str], clim: Climatology, threshold: float):
+    temps = _filled(table[[f"{m}_temp" for m in models]])
+    rains = _filled(table[[f"{m}_precip" for m in models]])
+    clim_temp = clim.temp(table.index)
+    x_temp = np.column_stack([temps.to_numpy(), table["persistence_temp"].to_numpy(), clim_temp])
+    spread = temps.std(axis=1, ddof=0).fillna(0.0).to_numpy()
+    wet_share = (rains > threshold).mean(axis=1).to_numpy()
+    x_rain = np.column_stack(
+        [
+            np.log1p(rains.clip(lower=0).to_numpy()),
+            wet_share,
+            (table["persistence_precip"] > threshold).astype(float).to_numpy(),
+            clim.rain(table.index),
+        ]
+    )
+    return x_temp, spread, x_rain
+
+
+def walk_forward_blend(
+    table: pd.DataFrame,
+    weather: pd.DataFrame,
+    models: list[str],
+    horizon: int,
+    *,
+    rain_threshold_mm: float = 1.0,
+    train_min: int = 365,
+    test_size: int = 30,
+) -> pd.DataFrame:
+    """Out-of-sample forecasts of every source and of the blend, one row per test day."""
+    threshold = rain_threshold_mm
+    rows = []
+    for fold, (train_idx, test_idx) in enumerate(
+        walk_forward_splits(len(table), train_min, test_size, gap=horizon, horizon=horizon)
+    ):
+        train, test = table.iloc[train_idx], table.iloc[test_idx]
+        # Climatology may use every ERA5 day observed before the first test day minus the lead time.
+        clim = Climatology.fit(weather, test.index[0] - pd.Timedelta(days=horizon - 1), threshold)
+        used = [m for m in models if train[f"{m}_temp"].notna().mean() >= MIN_MODEL_COVERAGE]
+        if not used:
+            continue
+        train = train[train[[f"{m}_temp" for m in used]].notna().any(axis=1) & train["persistence_temp"].notna()]
+        test = test[test[[f"{m}_temp" for m in used]].notna().any(axis=1) & test["persistence_temp"].notna()]
+        if train.empty or test.empty:
+            continue
+        xt, st, xr = _features(train, used, clim, threshold)
+        emos = Emos.fit(xt, st, train["obs_temp"].to_numpy())
+        wet = (train["obs_precip"] > threshold).astype(int).to_numpy()
+        logit = LogisticRegression(C=1.0, max_iter=1000).fit(xr, wet) if len(set(wet)) == 2 else None
+
+        xt, st, xr = _features(test, used, clim, threshold)
+        mu, sigma = emos.predict(xt, st)
+        out = pd.DataFrame(index=test.index)
+        out["fold"] = fold
+        out["obs_temp"] = test["obs_temp"]
+        out["obs_rain"] = (test["obs_precip"] > threshold).astype(int)
+        out["persistence_temp"] = test["persistence_temp"]
+        out["persistence_rain"] = (test["persistence_precip"] > threshold).astype(float)
+        out["climatology_temp"] = clim.temp(test.index)
+        out["climatology_rain"] = clim.rain(test.index)
+        for m in models:
+            out[f"{m}_temp"] = test[f"{m}_temp"]
+            out[f"{m}_rain"] = (test[f"{m}_precip"] > threshold).astype(float).where(test[f"{m}_precip"].notna())
+        model_temps = test[[f"{m}_temp" for m in used]]
+        out["nwp_mean_temp"] = model_temps.mean(axis=1)
+        out["nwp_mean_rain"] = (test[[f"{m}_precip" for m in used]] > threshold).mean(axis=1)
+        out["blend_temp"] = mu
+        out["blend_sigma"] = sigma
+        out["blend_rain"] = logit.predict_proba(xr)[:, 1] if logit is not None else clim.rain(test.index)
+        rows.append(out)
+    if not rows:
+        return pd.DataFrame()
+    return pd.concat(rows)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Scores
+
+
+def score(preds: pd.DataFrame, sources: list[str]) -> pd.DataFrame:
+    """Scores of every source on the days where that source has a forecast; `n` is that number of days."""
+    out = []
+    clim_brier = None
+    for src in sources:
+        rec = {"source": src}
+        t = preds[[f"{src}_temp", "obs_temp"]].dropna()
+        err = t[f"{src}_temp"] - t["obs_temp"]
+        rec["n"] = len(t)
+        rec["mae"] = err.abs().mean()
+        rec["rmse"] = float(np.sqrt((err**2).mean()))
+        rec["bias"] = err.mean()
+        if src == "blend":
+            sig = preds.loc[t.index, "blend_sigma"].to_numpy()
+            rec["crps"] = crps_gaussian(t["obs_temp"].to_numpy(), t["blend_temp"].to_numpy(), sig).mean()
+            rec["cover80"] = float((err.abs().to_numpy() <= Z80 * sig).mean())
+        else:
+            rec["crps"] = rec["mae"]
+            rec["cover80"] = np.nan
+        r = preds[[f"{src}_rain", "obs_rain"]].dropna()
+        rec["brier"] = float(((r[f"{src}_rain"] - r["obs_rain"]) ** 2).mean()) if len(r) else np.nan
+        out.append(rec)
+    df = pd.DataFrame(out).set_index("source")
+    clim_brier = df.loc["climatology", "brier"] if "climatology" in df.index else None
+    df["bss_vs_clim"] = 1 - df["brier"] / clim_brier if clim_brier else np.nan
+    return df
+
+
+def common_days(preds: pd.DataFrame, sources: list[str]) -> pd.DataFrame:
+    """The rows where every listed source has a temperature forecast (a fair head-to-head comparison)."""
+    return preds.dropna(subset=[f"{s}_temp" for s in sources])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# CLI
+
+
+def run(
+    city: str,
+    cfg: dict,
+    horizon: int,
+    models: list[str] | None = None,
+    include_holdout: bool = False,
+) -> tuple[pd.DataFrame, pd.DataFrame]:  # pragma: no cover - needs downloaded data
+    from meteo.data import load_weather
+    from meteo.nwp_archive import NWP_MODELS, load_nwp_runs
+    from meteo.pipeline import holdout_start
+
+    models = models or list(NWP_MODELS)
+    weather = load_weather(city, cfg, "1d")
+    if not include_holdout:
+        weather = weather[weather.index < holdout_start(cfg)]
+    nwp = {m: load_nwp_runs(city, m, cfg) for m in models}
+    table = source_table(weather, nwp, horizon)
+    preds = walk_forward_blend(table, weather, models, horizon, rain_threshold_mm=float(cfg["rain_threshold_mm"]))
+    return preds, score(preds, [*BASELINES, *models, "nwp_mean", "blend"])
+
+
+def main() -> None:  # pragma: no cover - thin CLI wrapper
+    from meteo.pipeline import load_config
+
+    parser = argparse.ArgumentParser(description="Score NWP / AI models against ERA5 and fit the EMOS blend.")
+    parser.add_argument("--city", default="hanoi")
+    parser.add_argument("--horizon", type=int, default=1)
+    parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
+    args = parser.parse_args()
+    cfg = load_config()
+    preds, table = run(args.city, cfg, args.horizon, include_holdout=args.include_holdout)
+    period = "incl. holdout" if args.include_holdout else f"Design < {cfg['holdout_start']}"
+    span = f"{preds.index.min():%Y-%m-%d} -> {preds.index.max():%Y-%m-%d}"
+    print(f"\n{args.city} · +{args.horizon} day · {period} · {span}\n")
+    print(table.round(3).to_string())
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()
