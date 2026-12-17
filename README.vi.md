@@ -45,7 +45,11 @@ tiết và mô hình Machine Learning trên cùng các ngày, rồi trộn chún
   không đổi.
 - **Đánh giá trung thực**: walk-forward validation có khoảng đệm, Holdout chỉ chấm một lần, và mọi mô hình đều so với
   Persistence và Climatology.
-- **Ứng dụng**: trang dự báo cho người dùng và dashboard kiểm chứng mô hình (Streamlit).
+- **Ứng dụng** (Streamlit, hai trang dùng chung địa điểm đang chọn; tìm được mọi địa điểm):
+  - **Dự báo**, giống một trang web thời tiết: thời tiết hiện tại, 24 giờ tới, 7 ngày tới và chất lượng không khí từ
+    Open-Meteo, cùng dự báo ML của dự án cho 3 ngày tới kèm sai số ở từng ngày;
+  - **Kiểm chứng mô hình**: kết quả walk-forward của mọi mô hình trên giai đoạn Design, metric theo fold và mức độ
+    quan trọng của feature.
 
 ## Kết quả đến nay
 
@@ -110,7 +114,8 @@ hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cử
 | Mô hình | `meteo.models` | Persistence, Climatology · Ridge / hồi quy logistic · LightGBM |
 | Kiểm định | `meteo.validation` | walk-forward có khoảng đệm `gap >= horizon`; Design (`< 2025-01-01`) và Holdout |
 | Đánh giá | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill score · Brier, PR-AUC, CSI · giá trị kinh tế cost-loss |
-| Dự báo live | `meteo.forecast` | mô hình học lại trên mọi ngày ERA5 đã công bố cộng các ngày gần nhất từ Open-Meteo forecast API |
+| Dự báo live | `meteo.forecast` | mô hình học lại trên mọi ngày ERA5 đã công bố; ERA5 trễ ~5 ngày nên các ngày gần nhất lấy từ Open-Meteo forecast API, đã trừ độ lệch so với ERA5 (#23) |
+| Địa điểm và NWP | `meteo.locations`, `meteo.nwp` | mọi địa điểm qua geocoding của Open-Meteo; NWP hiện tại, theo giờ, theo ngày và chất lượng không khí cho trang dự báo |
 | Benchmark và bộ trộn | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | dự báo lưu trữ theo lead, Chronos-Bolt zero-shot, bộ trộn EMOS (PR #40) |
 
 Đọc [phương pháp](https://yii-de.github.io/meteo-ml/vi/explanation/methodology/) để biết luật đánh giá, và
@@ -119,8 +124,10 @@ hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cử
 ## Cấu trúc thư mục
 
 ```text
-src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis
-app.py, pages/ trang dự báo và dashboard kiểm chứng mô hình (Streamlit)
+src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
+               locations · nwp · ui
+app.py         điểm vào của ứng dụng Streamlit (điều hướng)
+pages/         forecast.py (trang dự báo) · model_check.py (dashboard kiểm chứng mô hình)
 notebooks/     EDA và phân tích lỗi
 docs/          trang tài liệu (MkDocs, tiếng Anh và tiếng Việt): hướng dẫn, giải thích, tra cứu
 tests/         bộ test pytest (offline, dữ liệu giả)

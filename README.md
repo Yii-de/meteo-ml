@@ -46,7 +46,11 @@ forecast.
   that nothing changes.
 - **Honest evaluation**: walk-forward validation with an embargo, one holdout scored once, and every model compared
   with Persistence and Climatology.
-- **Apps**: a forecast page for end users and a model verification dashboard (Streamlit).
+- **Apps** (Streamlit, two pages sharing the selected place; any place can be searched):
+  - **Forecast**, like a weather website: current conditions, the next 24 hours, the 7-day outlook and air quality
+    from Open-Meteo, plus this project's ML forecast for the next 3 days with its error at each horizon;
+  - **Model verification**: walk-forward results of every model on the Design period, per-fold metrics and feature
+    importance.
 
 ## Results so far
 
@@ -111,7 +115,8 @@ that change results (cities, horizons, rain threshold, holdout, walk-forward win
 | Models | `meteo.models` | Persistence, Climatology · Ridge / logistic regression · LightGBM |
 | Validation | `meteo.validation` | Walk-forward with embargo `gap >= horizon`; Design (`< 2025-01-01`) vs Holdout |
 | Evaluation | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill scores · Brier, PR-AUC, CSI · cost-loss economic value |
-| Live forecast | `meteo.forecast` | models retrained on all published ERA5 days plus the latest days from the Open-Meteo forecast API |
+| Live forecast | `meteo.forecast` | models retrained on all published ERA5 days; ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5 (#23) |
+| Places and NWP | `meteo.locations`, `meteo.nwp` | any place through Open-Meteo geocoding; current, hourly and daily NWP and air quality for the forecast page |
 | Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend (PR #40) |
 
 Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/) for the evaluation rules, and
@@ -120,8 +125,10 @@ Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology
 ## Project structure
 
 ```text
-src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis
-app.py, pages/ Streamlit forecast page and model verification dashboard
+src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
+               locations · nwp · ui
+app.py         Streamlit entry point (navigation)
+pages/         forecast.py (end-user forecast) · model_check.py (model verification dashboard)
 notebooks/     EDA and error analysis
 docs/          documentation site (MkDocs, English and Vietnamese): how-to guides, explanation, reference
 tests/         pytest suite (offline, synthetic data)
