@@ -79,6 +79,10 @@ diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
 3. **Select on the design period only** (before `holdout_start` in `config.yaml`). Evaluate the holdout period **once** on the frozen configuration.
 4. **Always compare against Persistence and Climatology** (Skill Score > 0 matters more than raw accuracy).
 5. **Report negative results too**: log how many configurations were tried on the design period.
+6. **Forecast sources are causal by lead time.** A forecast for day `D` at lead `N` uses only data up to the end of
+   `D - N`, verified by a tamper test on the issue day (benchmark modules, PR #40).
+7. **The blend must beat the raw NWP mean.** Benchmark results lead with skill against `nwp_mean` computed on the same
+   days, and still report Persistence and Climatology.
 
 ## Releases and versioning
 
