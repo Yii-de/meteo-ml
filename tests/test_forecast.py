@@ -1,0 +1,108 @@
+import pandas as pd
+import pytest
+
+import meteo.forecast as fc
+from meteo.forecast import append_recent, forecast, live_forecast, live_weather
+from meteo.pipeline import load_config
+from tests.helpers import synthetic_weather
+
+
+def test_append_recent_keeps_history_where_both_have_a_bar():
+    history = synthetic_weather(n=10)
+    recent = synthetic_weather(n=14, seed=1)  # same start, 4 more days
+    merged = append_recent(history, recent)
+    assert len(merged) == 14 and merged.index.is_monotonic_increasing
+    pd.testing.assert_frame_equal(merged.iloc[:10], history)
+    pd.testing.assert_frame_equal(merged.iloc[10:], recent.iloc[10:])
+    assert append_recent(history.iloc[:0], recent) is recent
+
+
+def test_forecast_returns_one_row_per_horizon_after_the_last_bar():
+    weather = synthetic_weather(n=300)
+    out = forecast(weather, load_config(), horizons=(1, 2, 3))
+
+    issued = out.attrs["issued_from"]
+    assert issued == weather.index[-1]
+    assert list(out.index) == [issued + pd.Timedelta(days=h) for h in (1, 2, 3)]
+    assert list(out["horizon"]) == [1, 2, 3]
+    assert out["rain_prob"].between(0, 1).all()
+    assert out["temp"].between(10, 40).all()
+
+
+def test_forecast_starts_from_the_last_bar_with_complete_features():
+    weather = synthetic_weather(n=300)
+    weather.iloc[-1] = float("nan")  # e.g. a bar the forecast API has not filled yet
+    out = forecast(weather, load_config(), horizons=(1,))
+    assert out.attrs["issued_from"] == weather.index[-2]
+
+
+def test_forecast_never_trains_on_labels_after_train_end(monkeypatch):
+    weather = synthetic_weather(n=300)
+    train_end = weather.index[-20]
+    fitted_until = []
+    real_make_model = fc.make_model
+
+    def spy_make_model(*args, **kwargs):
+        model = real_make_model(*args, **kwargs)
+        real_fit = model.fit
+
+        def fit(X, y):
+            fitted_until.append(X.index.max())
+            return real_fit(X, y)
+
+        model.fit = fit
+        return model
+
+    monkeypatch.setattr(fc, "make_model", spy_make_model)
+    out = forecast(weather, load_config(), horizons=(1, 3), train_end=train_end)
+
+    assert out.attrs["issued_from"] == weather.index[-1], "inputs may still use bars after train_end"
+    assert len(fitted_until) == 4
+    # a label at t covers t+h, so the last training row is train_end - h
+    assert max(fitted_until) <= train_end - pd.Timedelta(days=1)
+
+
+def test_forecast_needs_enough_history():
+    with pytest.raises(ValueError, match="too short"):
+        forecast(synthetic_weather(n=10), load_config())
+
+
+def test_live_weather_fills_the_era5_gap_from_the_forecast_api(monkeypatch):
+    cfg = load_config()
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    full = synthetic_weather(n=400)
+    full.index = pd.date_range(end=today - pd.Timedelta(days=1), periods=400, freq="D", tz="UTC", name="time")
+    history, recent = full.iloc[:-6], full.iloc[-8:]  # ERA5 ends 7 days ago; the API overlaps 2 days
+    seen = {}
+
+    def fake_load(city, cfg, timeframe="1d", clean=True, update=False):
+        seen.update(city=city, clean=clean, update=update)
+        return history
+
+    def fake_recent(lat, lon, timeframe="1d", past_days=14):
+        seen["past_days"] = past_days
+        return recent
+
+    monkeypatch.setattr(fc, "load_weather", fake_load)
+    monkeypatch.setattr(fc, "fetch_recent_weather", fake_recent)
+    weather, era5_end = live_weather("hanoi", cfg)
+
+    assert seen == {"city": "hanoi", "clean": False, "update": True, "past_days": 8}  # covers the gap plus one day
+    assert era5_end == history.index[-1]
+    assert weather.index[-1] == today - pd.Timedelta(days=1)
+    assert len(weather) == 400
+
+
+def test_live_forecast_trains_only_up_to_the_last_era5_bar(monkeypatch):
+    weather = synthetic_weather(n=300)
+    era5_end = weather.index[-6]
+    seen = {}
+
+    def fake_forecast(w, cfg, timeframe="1d", train_end=None):
+        seen["train_end"] = train_end
+        return pd.DataFrame()
+
+    monkeypatch.setattr(fc, "live_weather", lambda city, cfg, timeframe="1d", update=True: (weather, era5_end))
+    monkeypatch.setattr(fc, "forecast", fake_forecast)
+    w, _, end = live_forecast("hanoi", load_config())
+    assert w is weather and end == era5_end and seen["train_end"] == era5_end
