@@ -288,41 +288,103 @@ def common_days(preds: pd.DataFrame, sources: list[str]) -> pd.DataFrame:
 # CLI
 
 
+def leaderboard(scores: Mapping[tuple[str, int], pd.DataFrame]) -> pd.DataFrame:
+    """One row per (city, horizon, source), ranked by temperature CRPS within each city and horizon (1 = best)."""
+    frames = []
+    for (city, horizon), table in scores.items():
+        df = table.reset_index()
+        df.insert(0, "horizon", horizon)
+        df.insert(0, "city", city)
+        df["rank"] = df["crps"].rank(method="min").astype(int)
+        frames.append(df)
+    if not frames:
+        return pd.DataFrame()
+    return pd.concat(frames, ignore_index=True).sort_values(["city", "horizon", "rank"], ignore_index=True)
+
+
 def run(
     city: str,
     cfg: dict,
     horizon: int,
     models: list[str] | None = None,
     include_holdout: bool = False,
+    foundation: bool = False,
+    train_min: int = 365,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # pragma: no cover - needs downloaded data
     from meteo.data import load_weather
     from meteo.nwp_archive import NWP_MODELS, load_nwp_runs
     from meteo.pipeline import holdout_start
 
-    models = models or list(NWP_MODELS)
+    nwp_models = models or list(NWP_MODELS)
     weather = load_weather(city, cfg, "1d")
     if not include_holdout:
         weather = weather[weather.index < holdout_start(cfg)]
-    nwp = {m: load_nwp_runs(city, m, cfg) for m in models}
-    table = source_table(weather, nwp, horizon)
-    preds = walk_forward_blend(table, weather, models, horizon, rain_threshold_mm=float(cfg["rain_threshold_mm"]))
-    return preds, score(preds, ["blend", "nwp_mean", *models, *BASELINES])
+    sources = {m: load_nwp_runs(city, m, cfg) for m in nwp_models}
+    table = source_table(weather, sources, horizon)
+    if foundation:
+        from meteo.foundation import load_zero_shot
+
+        sources["chronos"] = load_zero_shot(city, weather, table.index)
+        table = source_table(weather, sources, horizon)
+    preds = walk_forward_blend(
+        table,
+        weather,
+        list(sources),
+        horizon,
+        rain_threshold_mm=float(cfg["rain_threshold_mm"]),
+        train_min=train_min,
+        ensemble=nwp_models,
+    )
+    return preds, score(preds, ["blend", "nwp_mean", *sources, *BASELINES])
 
 
 def main() -> None:  # pragma: no cover - thin CLI wrapper
-    from meteo.pipeline import load_config
+    import json
+    import subprocess
+
+    from meteo.pipeline import ROOT, load_config
 
     parser = argparse.ArgumentParser(description="Score NWP / AI models against ERA5 and fit the EMOS blend.")
-    parser.add_argument("--city", default="hanoi")
-    parser.add_argument("--horizon", type=int, default=1)
+    parser.add_argument("--city", action="append", help="city key in config.yaml (repeatable); default: hanoi")
+    parser.add_argument("--horizon", type=int, action="append", help="lead time in days (repeatable); default: 1")
+    parser.add_argument("--all", action="store_true", help="every city and lead 1-5; writes results/blend_*")
+    parser.add_argument("--foundation", action="store_true", help="also blend Chronos-Bolt (needs [foundation])")
+    parser.add_argument("--train-min", type=int, default=365, help="days before the first blend fit")
     parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
     args = parser.parse_args()
     cfg = load_config()
-    preds, table = run(args.city, cfg, args.horizon, include_holdout=args.include_holdout)
+    cities = list(cfg["cities"]) if args.all else (args.city or ["hanoi"])
+    horizons = [1, 2, 3, 4, 5] if args.all else (args.horizon or [1])
     period = "incl. holdout" if args.include_holdout else f"Design < {cfg['holdout_start']}"
-    span = f"{preds.index.min():%Y-%m-%d} -> {preds.index.max():%Y-%m-%d}"
-    print(f"\n{args.city} · +{args.horizon} day · {period} · {span}\n")
-    print(table.round(3).to_string())
+    scores = {}
+    for city in cities:
+        for h in horizons:
+            preds, table = run(
+                city, cfg, h, include_holdout=args.include_holdout, foundation=args.foundation, train_min=args.train_min
+            )
+            if preds.empty:
+                print(f"\n{city} · +{h} day · not enough data")
+                continue
+            span = f"{preds.index.min():%Y-%m-%d} -> {preds.index.max():%Y-%m-%d}"
+            print(f"\n{city} · +{h} day · {period} · {span}\n")
+            print(table.round(3).to_string())
+            scores[(city, h)] = table
+    if args.all and scores:
+        out = ROOT / "results"
+        out.mkdir(exist_ok=True)
+        tag = "holdout" if args.include_holdout else "design"
+        leaderboard(scores).to_csv(out / f"blend_leaderboard_{tag}.csv", index=False)
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+        meta = {
+            "created_at": pd.Timestamp.now(tz="UTC").isoformat(),
+            "git_commit": commit,
+            "period": period,
+            "holdout_start": str(cfg["holdout_start"]),
+            "train_min": args.train_min,
+            "foundation": args.foundation,
+        }
+        (out / f"blend_leaderboard_{tag}.json").write_text(json.dumps(meta, indent=2))
+        print(f"\nWrote results/blend_leaderboard_{tag}.csv")
 
 
 if __name__ == "__main__":  # pragma: no cover
