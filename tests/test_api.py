@@ -195,6 +195,28 @@ def test_cache_reuses_results_until_they_expire(monkeypatch):
     assert len(calls) == 2
 
 
+def test_cache_drops_expired_entries_and_their_locks(monkeypatch):
+    api.clear_cache()
+    clock = [100.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    for q in ("hue", "hanoi", "tokyo"):
+        api.cached(("search", q), 10, lambda q=q: q)
+    clock[0] += 11
+    api.cached(("search", "paris"), 10, lambda: "paris")
+    assert list(api._cache) == [("search", "paris")] and list(api._locks) == [("search", "paris")]
+
+
+def test_cache_keeps_an_expired_entry_while_it_is_being_recomputed(monkeypatch):
+    api.clear_cache()
+    clock = [100.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    api.cached(("busy",), 10, lambda: "old")
+    clock[0] += 11
+    with api._locks[("busy",)]:
+        api._evict_expired()
+    assert ("busy",) in api._cache and ("busy",) in api._locks
+
+
 @pytest.mark.parametrize(("path", "script"), [("/", "/static/js/forecast.js"), ("/model", "/static/js/model.js")])
 def test_pages_and_their_assets_are_served(client, path, script):
     page = client.get(path)
