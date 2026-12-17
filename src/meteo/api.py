@@ -65,7 +65,7 @@ def clear_cache() -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# JSON helpers: NaN/inf become null, timestamps become ISO strings.
+# JSON helpers: NaN/NaT/inf become null, timestamps become ISO strings.
 
 
 def _clean(value: Any) -> Any:
@@ -73,6 +73,8 @@ def _clean(value: Any) -> Any:
         return {str(k): _clean(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
         return [_clean(v) for v in value]
+    if value is pd.NaT:
+        return None
     if isinstance(value, pd.Timestamp):
         return value.isoformat()
     if isinstance(value, np.generic):

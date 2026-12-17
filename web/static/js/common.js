@@ -22,7 +22,7 @@ export function dayLabel(iso, todayIso) {
   return WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()];
 }
 export const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-export const hhmm = (iso) => iso.slice(11, 16);
+export const hhmm = (iso) => (iso ? iso.slice(11, 16) : "–");
 
 export async function api(path, params = {}) {
   const url = new URL(path, location.origin);

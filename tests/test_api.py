@@ -76,6 +76,28 @@ def test_weather_returns_now_48_hours_and_7_days_with_labels(client):
     assert data["timezone"] == "Asia/Ho_Chi_Minh"
 
 
+def test_weather_in_polar_night_returns_null_sunrise_and_sunset(client, monkeypatch):
+    def polar():
+        details = _fake_details()
+        details.daily["sunrise"] = pd.NaT
+        details.daily["sunset"] = pd.NaT
+        return details
+
+    monkeypatch.setattr(nwp_mod, "fetch_nwp_details", lambda lat, lon: polar())
+    resp = client.get("/api/weather", params={"lat": 78.2, "lon": 15.6})
+    assert resp.status_code == 200
+    assert resp.json()["daily"][0]["sunrise"] is None and resp.json()["daily"][0]["sunset"] is None
+
+
+def test_clean_turns_missing_values_into_null():
+    assert api._clean({"a": pd.NaT, "b": float("nan"), "c": [pd.Timestamp("2026-01-02")], "d": "x"}) == {
+        "a": None,
+        "b": None,
+        "c": ["2026-01-02T00:00:00"],
+        "d": "x",
+    }
+
+
 def test_weather_without_air_quality_and_when_nwp_fails(client, monkeypatch):
     monkeypatch.setattr(nwp_mod, "fetch_air_quality", _broken)
     assert client.get("/api/weather", params={"lat": 1, "lon": 2}).json()["air"] is None
