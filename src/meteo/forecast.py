@@ -1,4 +1,4 @@
-"""Live forecast for end users: train on every published bar and forecast the next days (owned by Member 5).
+"""Live ML forecast: train on every published bar and forecast the next days (owned by Member 5).
 
 Holdout rule: the models here are trained on the whole history, holdout period included, **only to issue a
 real forecast**. Nothing in this module computes a metric or selects a model, threshold or feature; the
@@ -15,9 +15,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from meteo.data import (
-    FORECAST_URL,
     MAX_PAST_DAYS,
-    _get_json_with_retry,
     fetch_recent_weather,
     load_weather,
     quality_control,
@@ -25,7 +23,6 @@ from meteo.data import (
 from meteo.features import build_features
 from meteo.labels import make_dataset
 from meteo.models import make_model
-from meteo.pipeline import run_all
 
 FORECAST_MODEL = "lightgbm"  # best ML model on the design period for both tasks (see results/all_summary.csv)
 FORECAST_HORIZONS = (1, 2, 3)  # days ahead shown on the forecast page
@@ -175,69 +172,3 @@ def live_forecast(city: str, cfg: dict, update: bool = True) -> tuple[pd.DataFra
     """
     weather, era5_end = live_weather(city, cfg, timeframe="1d", update=update)
     return weather, forecast(weather, cfg, timeframe="1d", train_end=era5_end), era5_end
-
-
-def local_skill(
-    city: str, cfg: dict, model: str = FORECAST_MODEL, horizons: tuple[int, ...] = FORECAST_HORIZONS
-) -> pd.DataFrame:
-    """How well `model` forecasts 1, 2, 3... days ahead at `city`, from walk-forward on the design period only.
-
-    One row per (task, horizon) with the error (`mae` for temp, `brier` for rain), the skill against Climatology
-    and Persistence, and the number of scored days. `run_all` cuts the data at `holdout_start`, so this never
-    looks at the holdout.
-    """
-    rows = {}
-    for task in ("temp", "rain"):
-        error = "mae" if task == "temp" else "brier"
-        for h in horizons:
-            summary, _ = run_all(city, "1d", task, cfg, horizon=h, models=("persistence", "climatology", model))
-            row = summary.loc[model]
-            rows[(task, h)] = {
-                "error": float(row[error]),
-                "skill_vs_clim": float(row["skill_vs_clim"]),
-                "skill_vs_pers": float(row["skill_vs_pers"]),
-                "n": int(row["n"]),
-            }
-    out = pd.DataFrame.from_dict(rows, orient="index")
-    out.index = pd.MultiIndex.from_tuples(out.index, names=["task", "horizon"])
-    return out
-
-
-def fetch_nwp_forecast(lat: float, lon: float, days: int = 4) -> pd.DataFrame:
-    """Open-Meteo's own numerical weather prediction for the next `days` UTC days, for comparison only.
-
-    Columns: `temp` (daily mean, °C), `precip` (daily sum, mm) and `precip_prob` (0-1, chance of any
-    precipitation in the day, a looser event than our "> rain_threshold_mm" label).
-    """
-    params = {
-        "latitude": lat,
-        "longitude": lon,
-        "forecast_days": days,
-        "daily": "temperature_2m_mean,precipitation_sum,precipitation_probability_max",
-        "timezone": "UTC",
-    }
-    daily = _get_json_with_retry(params, max_retries=2, url=FORECAST_URL)["daily"]
-    out = pd.DataFrame(
-        {
-            "temp": daily["temperature_2m_mean"],
-            "precip": daily["precipitation_sum"],
-            "precip_prob": [None if p is None else p / 100 for p in daily["precipitation_probability_max"]],
-        },
-        index=pd.DatetimeIndex(pd.to_datetime(daily["time"], utc=True), name="time"),
-    )
-    return out.astype(float)
-
-
-TRUST_TEXT = {
-    "good": "Mô hình dự báo tốt hơn cả hai cách đơn giản (trung bình nhiều năm và “mai giống hôm nay”).",
-    "fair": "Mô hình chỉ tốt hơn một chút so với cách dự báo đơn giản: dùng để tham khảo.",
-    "poor": "Ở địa điểm này mô hình **không** tốt hơn cách dự báo đơn giản: đừng dựa vào nó.",
-}
-
-
-def trust_level(skill: pd.DataFrame) -> str:
-    """'good', 'fair' or 'poor' from the worst skill of tomorrow's forecast against Climatology and Persistence."""
-    worst = float(skill.xs(1, level="horizon")[["skill_vs_clim", "skill_vs_pers"]].min().min())
-    if worst > 0.05:
-        return "good"
-    return "fair" if worst > 0 else "poor"
