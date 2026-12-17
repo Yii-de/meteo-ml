@@ -1,5 +1,7 @@
 # meteo-ml
 
+**English** · [Tiếng Việt](README.vi.md)
+
 [![CI](https://github.com/Yii-de/meteo-ml/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Yii-de/meteo-ml/actions/workflows/ci.yml)
 [![Docs](https://github.com/Yii-de/meteo-ml/actions/workflows/docs.yml/badge.svg?branch=main)](https://yii-de.github.io/meteo-ml/)
 [![CodeQL](https://github.com/Yii-de/meteo-ml/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Yii-de/meteo-ml/actions/workflows/codeql.yml)
@@ -20,7 +22,8 @@ and measures honestly how good each forecast is:
 - **A probabilistic blend** of those sources (rolling-window EMOS for temperature, logistic regression for rain).
   It is judged against the raw mean of the NWP models, the forecast anyone already gets for free.
 
-📖 **Documentation:** <https://yii-de.github.io/meteo-ml/> · 🇻🇳 [Giải thích bằng tiếng Việt](docs/GIAI-THICH.md)
+📖 **Documentation:** <https://yii-de.github.io/meteo-ml/> · 🇻🇳 [README tiếng Việt](README.vi.md) ·
+[Giải thích cho người mới](docs/GIAI-THICH.md)
 
 ## Principles
 
