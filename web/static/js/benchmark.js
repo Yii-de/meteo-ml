@@ -30,7 +30,9 @@ function render() {
   const leads = [...new Set(rows.map((r) => r.horizon))].sort((a, b) => a - b);
   const known = new Map(board.sources.map((s) => [s.key, s]));
   const present = new Set(rows.map((r) => r.source));
-  const order = board.sources.map((s) => s.key).filter((k) => present.has(k));
+  // Sources in the leaderboard without display metadata still get a row (named by their key), after the known ones.
+  for (const k of present) if (!known.has(k)) known.set(k, { key: k, name: k, kind: "other" });
+  const order = [...known.keys()].filter((k) => present.has(k));
   const at = (src, h) => rows.find((r) => r.source === src && r.horizon === h);
   // Rank by the metric on screen (the CSV rank follows CRPS skill only): 1 + sources with a strictly higher skill.
   const rankOf = (src, h) => {

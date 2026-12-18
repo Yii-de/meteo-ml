@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 import meteo.api as api
 import meteo.forecast as fc
+import meteo.foundation as foundation
 import meteo.nwp_archive as na
 import meteo.pipeline as pipeline
 from meteo.decision import DEFAULT_COST_LOSS_RATIOS
@@ -206,3 +207,10 @@ def test_pages_and_their_assets_are_served(client, path, script):
     assert script in page.text and "/static/css/app.css" in page.text
     assert client.get(script).status_code == 200
     assert client.get("/static/js/common.js").status_code == 200
+
+
+def test_sources_list_every_registered_foundation_model(client, monkeypatch):
+    monkeypatch.setattr(foundation, "FOUNDATION_MODELS", {"chronos": "a", "timesfm": "b"})
+    sources = {s["key"]: s for s in api._sources()}
+    assert sources["chronos"]["name"] == "Chronos-Bolt" and sources["chronos"]["kind"] == "foundation"
+    assert sources["timesfm"] == {"key": "timesfm", "name": "timesfm", "kind": "foundation"}

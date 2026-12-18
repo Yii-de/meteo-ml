@@ -31,7 +31,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from threadpoolctl import threadpool_limits
 
-from meteo import analysis
+from meteo import analysis, foundation
 from meteo import blend as bl
 from meteo import forecast as fc
 from meteo import nwp_archive as na
@@ -43,6 +43,7 @@ from meteo.pipeline import BASELINES, RESULTS_DIR, load_config, run_all
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 HISTORY_DAYS = 14
 LEADERBOARD = "blend_leaderboard_design"
+FOUNDATION_NAMES = {"chronos": "Chronos-Bolt"}  # display names; other foundation models show their key
 
 app = FastAPI(title="Meteo ML", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -129,8 +130,8 @@ def _sources() -> list[dict]:
     """Display metadata of every forecast source, in a fixed order (it drives colours on every page)."""
     out = [{"key": "blend", "name": "Bộ trộn (EMOS)", "kind": "blend"}]
     out += [{"key": m.key, "name": m.name, "kind": m.kind} for m in na.NWP_MODELS.values()]
+    out += [{"key": k, "name": FOUNDATION_NAMES.get(k, k), "kind": "foundation"} for k in foundation.FOUNDATION_MODELS]
     out += [
-        {"key": "chronos", "name": "Chronos-Bolt", "kind": "foundation"},
         {"key": "ml", "name": "LightGBM (ERA5)", "kind": "ml"},
         {"key": "nwp_mean", "name": "Trung bình NWP thô", "kind": "reference"},
         {"key": "persistence", "name": "Persistence", "kind": "baseline"},
