@@ -55,6 +55,8 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Infrastructure
 
+- Public demo on Hugging Face Spaces: a workflow rebuilds the Design-period results weekly and deploys the web app
+  on every push to `main` (#34).
 - Open-source standards: code of conduct, security policy, issue templates, changelog and release workflow, licence
   table with a CI licence check, MkDocs documentation site, Dependabot, pre-commit, CodeQL, citation metadata and a
   95% coverage gate (#41).
