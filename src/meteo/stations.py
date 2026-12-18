@@ -158,6 +158,24 @@ def compare_era5_station(
     return overall, seasonal
 
 
+def rank_temperature_scores(
+    preds: pd.DataFrame,
+    sources: list[str],
+    *,
+    reference: str = "nwp_mean",
+) -> pd.DataFrame:
+    """Score temperature predictions and rank sources by `crps_skill` against `reference` (1 = best)."""
+    scored = score(preds, sources, reference=reference)[["n", "mae", "crps", "crps_skill"]].rename(
+        columns={"n": "n_temp"}
+    )
+    scored = scored[scored["n_temp"] > 0].copy()
+    if scored.empty:
+        scored["rank"] = pd.Series(dtype=int)
+        return scored
+    scored["rank"] = scored["crps_skill"].rank(method="min", ascending=False).astype(int)
+    return scored.sort_values(["rank", "crps"], ascending=[True, True], na_position="last")
+
+
 def rescore_blend_against_station(
     preds: pd.DataFrame,
     station: pd.DataFrame,
@@ -173,21 +191,21 @@ def rescore_blend_against_station(
 
     aligned = preds.loc[common].copy()
     aligned["obs_temp"] = s_temp.loc[common].to_numpy()
-    scored = score(aligned, sources, reference=reference)[["n", "mae", "crps", "crps_skill"]].rename(
-        columns={"n": "n_temp"}
-    )
-    scored = scored.sort_values("crps", ascending=True)
-    scored["rank"] = range(1, len(scored) + 1)
-    return scored
+    return rank_temperature_scores(aligned, sources, reference=reference)
 
 
 def compare_rankings(era5_scores: pd.DataFrame, station_scores: pd.DataFrame) -> pd.DataFrame:
     """Compare temperature source rankings when scored against ERA5 vs GHCN-Daily station observations."""
-    e = era5_scores[["mae", "crps", "rank"]].rename(
-        columns={"mae": "mae_era5", "crps": "crps_era5", "rank": "rank_era5"}
+    e = era5_scores[["mae", "crps", "crps_skill", "rank"]].rename(
+        columns={"mae": "mae_era5", "crps": "crps_era5", "crps_skill": "crps_skill_era5", "rank": "rank_era5"}
     )
-    s = station_scores[["mae", "crps", "rank"]].rename(
-        columns={"mae": "mae_station", "crps": "crps_station", "rank": "rank_station"}
+    s = station_scores[["mae", "crps", "crps_skill", "rank"]].rename(
+        columns={
+            "mae": "mae_station",
+            "crps": "crps_station",
+            "crps_skill": "crps_skill_station",
+            "rank": "rank_station",
+        }
     )
     joined = e.join(s, how="inner")
     joined["rank_diff"] = joined["rank_station"] - joined["rank_era5"]
@@ -234,11 +252,10 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
                     rain_threshold_mm=float(cfg.get("rain_threshold_mm", 1.0)),
                 )
                 sources = [*models, "nwp_mean", "blend", "persistence", "climatology"]
-                era5_sc = score(preds, sources)[["n", "mae", "crps", "crps_skill"]].rename(columns={"n": "n_temp"})
-                era5_sc = era5_sc.sort_values("crps")
-                era5_sc["rank"] = range(1, len(era5_sc) + 1)
+                common = preds.index.intersection(station["temp"].dropna().index)
+                era5_sc = rank_temperature_scores(preds.loc[common], sources)
                 st_sc = rescore_blend_against_station(preds, station, sources)
-                print(f"  Blend ranking comparison ({city}, h=1):")
+                print(f"  Blend ranking comparison ({city}, h=1, n={len(common)}):")
                 print(compare_rankings(era5_sc, st_sc).to_string())
 
 

@@ -168,11 +168,7 @@ def test_rescore_blend_against_station_and_compare_rankings():
     )
     station = pd.DataFrame({"temp": obs_station, "precip": [0.0] * len(idx)}, index=idx)
 
-    era5_scores = st.score(preds, ["nwp_mean", "blend"])[["n", "mae", "crps", "crps_skill"]].rename(
-        columns={"n": "n_temp"}
-    )
-    era5_scores = era5_scores.sort_values("crps")
-    era5_scores["rank"] = range(1, len(era5_scores) + 1)
+    era5_scores = st.rank_temperature_scores(preds, ["nwp_mean", "blend"])
 
     preds_copy = preds.copy()
     st_scores = st.rescore_blend_against_station(preds, station, ["nwp_mean", "blend"])
@@ -180,7 +176,15 @@ def test_rescore_blend_against_station_and_compare_rankings():
     assert list(st_scores["rank"]) == [1, 2]
 
     cmp = st.compare_rankings(era5_scores, st_scores)
-    assert set(cmp.columns) >= {"mae_era5", "mae_station", "rank_era5", "rank_station", "rank_diff"}
+    assert set(cmp.columns) >= {
+        "mae_era5",
+        "mae_station",
+        "crps_skill_era5",
+        "crps_skill_station",
+        "rank_era5",
+        "rank_station",
+        "rank_diff",
+    }
     assert cmp.loc["blend", "mae_station"] > cmp.loc["blend", "mae_era5"]
 
     no_overlap = pd.DataFrame(
@@ -189,3 +193,43 @@ def test_rescore_blend_against_station_and_compare_rankings():
     )
     with pytest.raises(ValueError, match="No overlapping"):
         st.rescore_blend_against_station(preds, no_overlap, ["nwp_mean", "blend"])
+
+
+def test_rescore_ranks_by_crps_skill_across_different_periods():
+    idx = pd.date_range("2024-01-01", periods=20, freq="D", tz="UTC", name="time")
+    obs = np.full(len(idx), 20.0)
+    # First 10 days are "hard" (nwp_mean off by 2.0, blend off by 1.0 -> positive skill);
+    # last 10 days are "easy" (nwp_mean off by 0.6, short_model off by 0.7 -> lower raw CRPS
+    # than blend's 20-day average, but negative skill vs nwp_mean on its own 10 days).
+    nwp_err = np.array([2.0] * 10 + [0.6] * 10)
+    blend_err = np.array([1.0] * 10 + [0.5] * 10)
+    short_temp = np.array([np.nan] * 10 + list(obs[10:] + 0.7))
+    short_sigma = np.array([np.nan] * 10 + [0.01] * 10)
+    preds = pd.DataFrame(
+        {
+            "obs_temp": obs,
+            "obs_rain": [0] * len(idx),
+            "nwp_mean_temp": obs + nwp_err,
+            "nwp_mean_sigma": [0.01] * len(idx),
+            "nwp_mean_rain": [0.2] * len(idx),
+            "blend_temp": obs + blend_err,
+            "blend_sigma": [0.01] * len(idx),
+            "blend_rain": [0.2] * len(idx),
+            "short_model_temp": short_temp,
+            "short_model_sigma": short_sigma,
+            "short_model_rain": [np.nan] * 10 + [0.2] * 10,
+            "climatology_temp": obs + 3.0,
+            "climatology_sigma": [0.01] * len(idx),
+            "climatology_rain": [0.2] * len(idx),
+        },
+        index=idx,
+    )
+    station = pd.DataFrame({"temp": obs, "precip": [0.0] * len(idx)}, index=idx)
+
+    ranked = st.rescore_blend_against_station(preds, station, ["nwp_mean", "blend", "short_model"])
+    assert ranked.loc["short_model", "crps"] < ranked.loc["blend", "crps"]
+    assert ranked.loc["blend", "crps_skill"] > 0
+    assert ranked.loc["short_model", "crps_skill"] < 0
+    assert ranked.loc["blend", "rank"] == 1
+    assert ranked.loc["nwp_mean", "rank"] == 2
+    assert ranked.loc["short_model", "rank"] == 3
