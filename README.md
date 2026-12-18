@@ -98,7 +98,7 @@ python -m meteo.pipeline --all
 # Apps
 uvicorn meteo.api:app --reload                          # web app at http://127.0.0.1:8000
 streamlit run app.py                                    # Streamlit version at http://localhost:8501
-docker build -t meteo-ml . && docker run -p 8000:8000 -v "$PWD/data:/app/data" meteo-ml
+docker build -t meteo-ml . && docker run -p 8000:8000 -v meteo-data:/app/data meteo-ml
 
 # Benchmark and blend
 python -m meteo.nwp_archive --all                       # archived NWP / AI forecasts by lead time
