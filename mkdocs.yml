@@ -35,6 +35,7 @@ nav:
   - How-to guides:
       - Add a forecast source: how-to/add-forecast-source.md
       - Contribute: how-to/contribute.md
+      - Deploy the public demo: how-to/deploy-demo.md
   - Explanation:
       - Methodology: explanation/methodology.md
       - Concepts for newcomers: explanation/concepts.md
@@ -74,6 +75,7 @@ plugins:
             How-to guides: Hướng dẫn
             Add a forecast source: Thêm nguồn dự báo
             Contribute: Đóng góp
+            Deploy the public demo: Triển khai demo công khai
             Explanation: Giải thích
             Methodology: Phương pháp
             Concepts for newcomers: Khái niệm cho người mới
