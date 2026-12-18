@@ -23,6 +23,7 @@ GPL / AGPL / LGPL (xem `.github/workflows/ci.yml`, job *Licences*).
 | pytest, pytest-cov, pytest-socket, ruff | MIT | chỉ dùng khi phát triển |
 | diff-cover | Apache-2.0 | chỉ dùng khi phát triển |
 | PyTorch, chronos-forecasting | Apache-2.0 (PyTorch kèm phần BSD và LLVM-exception) | extra tùy chọn `[foundation]` |
+| timesfm | Apache-2.0 (metadata PyPI và `pyproject.toml` của repo, bản 3.0.2) | extra tùy chọn `[foundation]`: chạy TimesFM 2.5 |
 
 **Tương thích với MIT:** tất cả đều là giấy phép dễ dãi (MIT, BSD, Apache-2.0) hoặc copyleft ở mức file (MPL-2.0, dùng
 nguyên trạng như thư viện), nên một dự án MIT được dùng chúng và đóng gói chúng trong Docker image. Khi phân phối lại
@@ -50,6 +51,7 @@ Dữ liệu thô không bao giờ được commit (`data/` nằm trong `.gitigno
 | Mô hình | Giấy phép trọng số | Cách dùng |
 |---|---|---|
 | Chronos-Bolt (`amazon/chronos-bolt-small`) | Apache-2.0 (model card trên Hugging Face) | tải khi chạy để dự báo zero-shot (`meteo.foundation`) |
+| TimesFM 2.5 (`google/timesfm-2.5-200m-pytorch`) | Apache-2.0 (model card trên Hugging Face, đọc ngày 2026-12-18; issue #38) | tải khi chạy để dự báo zero-shot (`meteo.foundation`); tiền huấn luyện trên GiftEvalPretrain, Wikimedia Pageviews, Google Trends và dữ liệu tổng hợp |
 | GraphCast | trọng số theo CC BY-NC-SA 4.0 (*to verify*) | **không chạy ở đây**: dự án chỉ đọc dự báo GraphCast-GFS của NOAA qua Open-Meteo |
 | ECMWF AIFS | dữ liệu mở của ECMWF (*to verify*) | **không chạy ở đây**: dự báo được đọc qua Open-Meteo |
 

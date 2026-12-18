@@ -23,6 +23,7 @@ and fails on a GPL / AGPL / LGPL licence (see `.github/workflows/ci.yml`, job *L
 | pytest, pytest-cov, pytest-socket, ruff | MIT | development only |
 | diff-cover | Apache-2.0 | development only |
 | PyTorch, chronos-forecasting | Apache-2.0 (PyTorch bundles BSD and LLVM-exception parts) | optional extra `[foundation]` |
+| timesfm | Apache-2.0 (PyPI metadata and repository `pyproject.toml`, 3.0.2) | optional extra `[foundation]`: runs TimesFM 2.5 |
 
 **Compatibility with MIT:** all of these are permissive (MIT, BSD, Apache-2.0) or file-level copyleft (MPL-2.0,
 unmodified and only used as a library), so they can be used by an MIT project and shipped in its Docker image.
@@ -50,6 +51,7 @@ Raw data is never committed (`data/` is git-ignored); only derived scores are pu
 | Model | Weights licence | How it is used |
 |---|---|---|
 | Chronos-Bolt (`amazon/chronos-bolt-small`) | Apache-2.0 (Hugging Face model card) | downloaded at run time for zero-shot forecasts (`meteo.foundation`) |
+| TimesFM 2.5 (`google/timesfm-2.5-200m-pytorch`) | Apache-2.0 (Hugging Face model card, read 2026-12-18; issue #38) | downloaded at run time for zero-shot forecasts (`meteo.foundation`); pretrained on GiftEvalPretrain, Wikimedia Pageviews, Google Trends and synthetic data |
 | GraphCast | weights are CC BY-NC-SA 4.0 (*to verify*) | **not run here**: the project only reads NOAA's GraphCast-GFS forecasts through Open-Meteo |
 | ECMWF AIFS | ECMWF open data (*to verify*) | **not run here**: forecasts are read through Open-Meteo |
 
