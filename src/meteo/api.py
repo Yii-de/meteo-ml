@@ -165,7 +165,7 @@ def benchmark() -> dict:
         )
     board = pd.read_csv(path)
     meta_path = path.with_suffix(".json")
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     return {"meta": meta, "sources": _sources(), "rows": _clean(board.to_dict(orient="records"))}
 
 
