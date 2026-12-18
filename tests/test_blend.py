@@ -296,3 +296,28 @@ def test_live_blend_accepts_a_naive_today_as_utc(setup):
     out = bl.live_blend(weather, nwp, _live(weather, nwp, today), today=naive, window=120, lead_days=(1,))
     ref = bl.live_blend(weather, nwp, _live(weather, nwp, today), today=today, window=120, lead_days=(1,))
     pd.testing.assert_frame_equal(out, ref)
+
+
+def test_source_table_can_lag_persistence_further_than_the_lead(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1, persistence_lag=3)
+    day = table.index[50]
+    assert table.loc[day, "persistence_temp"] == weather.loc[day - pd.Timedelta(days=3), "temp"]
+    assert table.loc[day, "good_temp"] == nwp["good"].loc[day, "temp_d1"]
+    with pytest.raises(ValueError):
+        bl.source_table(weather, nwp, horizon=2, persistence_lag=1)
+
+
+def test_live_blend_trains_on_the_persistence_lag_it_forecasts_with(setup, monkeypatch):
+    weather, nwp = setup
+    today = weather.index[-1] + pd.Timedelta(days=1)  # today has not closed: the last observation is yesterday
+    lags = []
+    real = bl.source_table
+
+    def spy(weather, sources, horizon, **kw):
+        lags.append((horizon, kw.get("persistence_lag", horizon)))
+        return real(weather, sources, horizon, **kw)
+
+    monkeypatch.setattr(bl, "source_table", spy)
+    bl.live_blend(weather, nwp, _live(weather, nwp, today), today=today, window=120, lead_days=(1, 2))
+    assert lags == [(1, 2), (2, 3)]  # target today + h is h + 1 days after the last observation

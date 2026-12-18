@@ -50,17 +50,24 @@ Z80 = norm.ppf(0.9)
 # Inputs
 
 
-def source_table(weather: pd.DataFrame, nwp: Mapping[str, pd.DataFrame], horizon: int) -> pd.DataFrame:
+def source_table(
+    weather: pd.DataFrame, nwp: Mapping[str, pd.DataFrame], horizon: int, *, persistence_lag: int | None = None
+) -> pd.DataFrame:
     """One row per target day with ERA5 truth, persistence and every model's `horizon`-day forecast.
 
-    Rows run from the first day any model has a forecast to the last ERA5 day.
+    Rows run from the first day any model has a forecast to the last ERA5 day. Persistence is the ERA5 value of
+    day `D - persistence_lag` (default `horizon`); a live forecast whose last observation is older than the issue
+    day passes a larger lag so that it trains on the same persistence it forecasts with.
     """
     if horizon < 1:
         raise ValueError("horizon must be >= 1")
+    lag = horizon if persistence_lag is None else persistence_lag
+    if lag < horizon:
+        raise ValueError("persistence_lag must be >= horizon")
     obs = weather[["temp", "precip"]].asfreq("D")
     cols = {"obs_temp": obs["temp"], "obs_precip": obs["precip"]}
-    cols["persistence_temp"] = obs["temp"].shift(horizon)
-    cols["persistence_precip"] = obs["precip"].shift(horizon)
+    cols["persistence_temp"] = obs["temp"].shift(lag)
+    cols["persistence_precip"] = obs["precip"].shift(lag)
     for name, df in nwp.items():
         cols[f"{name}_temp"] = df[f"temp_d{horizon}"].reindex(obs.index)
         cols[f"{name}_precip"] = df[f"precip_d{horizon}"].reindex(obs.index)
@@ -317,7 +324,9 @@ def live_blend(
     on the last `window` days with an observation, and its spread is stretched by `spread_factor` of a short
     walk-forward over the most recent days. This issues a live forecast only: it trains on every published day
     (holdout included), while every score of the project comes from the Design period. Persistence is the last
-    closed day, one day older than in training because today has not closed yet.
+    closed day, `(target - last_obs)` days before the target (one more than the lead, as today has not closed), and
+    the blend is trained with that same lag. The last days of `weather` may come from the bias-corrected forecast
+    API rather than ERA5 (`meteo.forecast.live_weather`); they serve as observations here too.
     """
     threshold = rain_threshold_mm
     today = pd.Timestamp(today)
@@ -337,7 +346,7 @@ def live_blend(
         rec["nwp_mean_temp"] = float(np.mean([rec[f"{m}_temp"] for m in members])) if members else np.nan
         wet = [rec[f"{m}_precip"] > threshold for m in members if pd.notna(rec[f"{m}_precip"])]
         rec["nwp_mean_rain"] = float(np.mean(wet)) if wet else np.nan
-        table = source_table(weather, archive, h)
+        table = source_table(weather, archive, h, persistence_lag=(target - last_obs).days)
         fit = fit_blend(table.iloc[-window:], weather, models, today, threshold) if len(table) else None
         point = pd.DataFrame([rec]).set_index("time")
         point["persistence_temp"] = weather["temp"].iloc[-1]
