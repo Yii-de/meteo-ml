@@ -38,6 +38,7 @@ function render() {
     return v == null ? null : 1 + rows.filter((r) => r.horizon === h && r[col] != null && r[col] > v).length;
   };
   const blendFirst = leads.filter((h) => rankOf("blend", h) === 1).length;
+  const skill = leads.map((h) => at("blend", h)?.[col]).filter((v) => v != null);
   const cover = leads.map((h) => at("blend", h)?.cover80).filter((v) => v != null);
 
   const kinds = { blend: "bộ trộn", physics: "vật lý", ai: "AI", foundation: "foundation", reference: "tham chiếu", baseline: "baseline" };
@@ -60,7 +61,7 @@ function render() {
   $("content").innerHTML = `
     <div class="kpis">
       <div class="kpi"><div class="k">Bộ trộn đứng đầu</div><div class="v">${blendFirst}/${leads.length}</div><div class="d">số lead mà bộ trộn có skill cao nhất</div></div>
-      <div class="kpi"><div class="k">Skill của bộ trộn</div><div class="v">${fmt.signed(Math.min(...leads.map((h) => at("blend", h)?.[col] ?? Infinity)))} → ${fmt.signed(Math.max(...leads.map((h) => at("blend", h)?.[col] ?? -Infinity)))}</div><div class="d">${esc(label)}, thấp nhất → cao nhất</div></div>
+      <div class="kpi"><div class="k">Skill của bộ trộn</div><div class="v">${skill.length ? `${fmt.signed(Math.min(...skill))} → ${fmt.signed(Math.max(...skill))}` : "–"}</div><div class="d">${esc(label)}, thấp nhất → cao nhất</div></div>
       <div class="kpi"><div class="k">Khoảng 80% của bộ trộn</div><div class="v">${cover.length ? `${fmt.pct(Math.min(...cover))}–${fmt.pct(Math.max(...cover))}` : "–"}</div><div class="d">tỷ lệ ngày nằm trong khoảng (lý tưởng 80%)</div></div>
       <div class="kpi"><div class="k">Giai đoạn chấm điểm</div><div class="v">Design</div>
         <div class="d">trước ${esc(meta.blend_design_end ?? meta.holdout_start ?? "")} · commit ${esc((meta.git_commit ?? "").slice(0, 7))}</div></div>
