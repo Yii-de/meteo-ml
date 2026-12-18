@@ -51,7 +51,7 @@ RAIN_CALIBRATIONS: tuple[str, ...] = ("isotonic", "platt")
 RAIN_FEATURES: tuple[str, ...] = ("wet5", "season")
 HEAVY_RAIN_MM = 5.0  # "wet5": share of models forecasting more than this many mm
 CALIBRATION_SHARE = 0.25  # the last share of a fold's training window is held out to calibrate the rain probability
-MIN_CALIBRATION_DAYS = 60  # fewer calibration days than this and the rain probability stays uncalibrated
+MIN_CALIBRATION_DAYS = 30  # fewer calibration days than this and the rain probability stays uncalibrated
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -296,6 +296,7 @@ def fit_blend(
     *,
     rain_calibration: str | None = None,
     rain_features: Sequence[str] = (),
+    rain_calibration_share: float = CALIBRATION_SHARE,
 ) -> BlendFit | None:
     """Fit the blend on `train` rows (a `source_table` slice); None when no model covers enough of them.
 
@@ -313,7 +314,7 @@ def fit_blend(
     xt, st, xr = _features(train, used, clim, threshold, rain_features)
     emos = Emos.fit(xt, st, train["obs_temp"].to_numpy())
     wet = (train["obs_precip"] > threshold).astype(int).to_numpy()
-    rain = RainModel(xr, wet, rain_calibration)
+    rain = RainModel(xr, wet, rain_calibration, rain_calibration_share)
     return BlendFit(used, clim, emos, rain, threshold, tuple(rain_features))
 
 
@@ -344,6 +345,7 @@ def walk_forward_blend(
     recalibrate: bool = True,
     rain_calibration: str | None = None,
     rain_features: Sequence[str] = (),
+    rain_calibration_share: float = CALIBRATION_SHARE,
 ) -> pd.DataFrame:
     """Out-of-sample forecasts of every source and of the blend, one row per test day.
 
@@ -355,7 +357,8 @@ def walk_forward_blend(
 
     `rain_calibration` (None, "isotonic" or "platt") calibrates the rain probability on the last days of each fold's
     training window (`RainModel`), and `rain_features` ("wet5", "season") adds columns to the rain regression.
-    The defaults keep the plain logistic regression.
+    `rain_calibration_share` is the last share of the window used to calibrate. The defaults keep the plain logistic
+    regression.
     """
     unknown = [f for f in rain_features if f not in RAIN_FEATURES]
     if unknown:
@@ -379,6 +382,7 @@ def walk_forward_blend(
             threshold,
             rain_calibration=rain_calibration,
             rain_features=rain_features,
+            rain_calibration_share=rain_calibration_share,
         )
         if fit is None:
             continue

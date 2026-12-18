@@ -506,3 +506,19 @@ def test_rain_calibration_ignores_the_labels_of_the_calibration_gap(setup):
     again = bl.walk_forward_blend(bl.source_table(w2, nwp, horizon=h), w2, ["good", "noisy"], h, **kwargs)
     first_day = base.index[base["fold"] == fold][0]
     assert base.loc[first_day, "blend_rain"] == pytest.approx(again.loc[first_day, "blend_rain"])
+
+
+def test_calibration_is_active_with_the_default_rolling_window_of_config():
+    x, wet = _drifting_rain(n=180)  # `blend.window: 180` days: 25% is 45 days, enough to calibrate
+    assert bl.RainModel(x, wet, "platt").method == "platt"
+    assert bl.RainModel(x, wet, "isotonic", share=0.4).method == "isotonic"
+    assert bl.RainModel(x, wet, "isotonic", share=0.1).method is None  # 18 days: below `MIN_CALIBRATION_DAYS`
+
+
+def test_the_calibration_share_reaches_the_fold_fit(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1)
+    kwargs = {"train_min": 250, "test_size": 60, "rain_calibration": "platt"}
+    a = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, **kwargs)
+    b = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, rain_calibration_share=0.5, **kwargs)
+    assert not np.allclose(a["blend_rain"], b["blend_rain"])
