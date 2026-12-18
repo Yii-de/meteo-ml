@@ -78,6 +78,49 @@ by that skill. Persistence and Climatology stay in every table.
 | `cover80` | share of days inside the 80% interval, about 0.80 when calibrated |
 | Brier, `bss` | rain probability error, and its skill against `nwp_mean` |
 
+## Is the rain probability reliable?
+
+A rain probability is reliable when, on the days it says 70%, it rains on about 70% of them. The reliability diagram
+plots the observed rain frequency against the forecast probability in 10 bins; the diagonal is a perfectly reliable
+forecast. Below, every city and lead 1-5 of the Design period (21,840 days per source):
+
+![Reliability diagram of the rain probability](../assets/rain_reliability.png)
+
+The blend follows the diagonal. `nwp_mean` (the share of models forecasting rain) does not: it is a handful of
+yes/no votes, and its bins are far from the diagonal and sparsely filled.
+
+The Brier score splits into three parts (Murphy, 1973): `brier = reliability - resolution + uncertainty`.
+*Reliability* is the distance to the diagonal (lower is better), *resolution* is how well the forecast separates
+wet from dry days (higher is better), and *uncertainty* is the difficulty of the days, the same for every source on
+the same days. Brier, skill against `nwp_mean` (`bss`) and the three parts, mean of 4 cities x 5 leads:
+
+| Source | Brier | `bss` vs `nwp_mean` | Reliability | Resolution | Uncertainty |
+|---|---|---|---|---|---|
+| blend | 0.141 | +0.303 | 0.003 | 0.101 | 0.239 |
+| `nwp_mean` | 0.207 | 0 | 0.049 | 0.080 | 0.239 |
+| Climatology | 0.176 | +0.109 | 0.005 | 0.067 | 0.239 |
+| Persistence | 0.283 | -0.411 | 0.092 | 0.047 | 0.239 |
+
+Brier by city (mean of leads 1-5):
+
+| Source | Hanoi | Da Nang | Ho Chi Minh City | Da Lat |
+|---|---|---|---|---|
+| blend | 0.153 | 0.171 | 0.101 | 0.137 |
+| `nwp_mean` | 0.204 | 0.236 | 0.127 | 0.261 |
+| Climatology | 0.214 | 0.212 | 0.129 | 0.148 |
+| Persistence | 0.367 | 0.347 | 0.198 | 0.220 |
+
+The blend beats `nwp_mean` in all 4 cities and in all 20 city-lead cells, and beats Climatology in all 4 cities too.
+Its skill against `nwp_mean` is +0.25 (Hanoi), +0.28 (Da Nang), +0.21 (Ho Chi Minh City) and +0.48 (Da Lat). Its gain
+comes from reliability (0.049 to 0.003) more than from resolution.
+
+Isotonic and Platt calibration on the last days of the training window, and a season feature, were tested
+(experiment [#54](https://github.com/Yii-de/meteo-ml/issues/54)). None helped: the logistic regression is already
+reliable, so a calibrator fitted on only 45 to 72 days adds noise. They stay off by default
+(`rain_calibration=None`, `rain_features=()`). To redraw the figure, run
+`python scripts/rain_calibration_experiment.py --out <folder>` then
+`python scripts/rain_reliability_plot.py --data <folder> --out docs/assets/rain_reliability.png` (needs the `notebook` extra).
+
 ## ERA5 vs GHCN-Daily station verification
 
 Because ERA5 is a gridded reanalysis (~9–25 km), `meteo.stations` checks how closely its daily mean

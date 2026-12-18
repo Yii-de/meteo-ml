@@ -75,6 +75,48 @@ nguồn đang chấm có dự báo, và bảng xếp hạng xếp theo skill đ�
 | `cover80` | tỷ lệ ngày nằm trong khoảng 80%, khoảng 0,80 khi đã hiệu chỉnh tốt |
 | Brier, `bss` | sai số xác suất mưa, và skill so với `nwp_mean` |
 
+## Xác suất mưa có đáng tin không?
+
+Xác suất mưa đáng tin khi những ngày nó báo 70% thì thực tế mưa khoảng 70% số ngày đó. Reliability diagram vẽ tần suất
+mưa quan trắc theo xác suất dự báo, chia 10 bin; đường chéo là dự báo đáng tin hoàn hảo. Dưới đây gộp cả 4 thành phố và
+lead 1–5 của giai đoạn Design (21.840 ngày mỗi nguồn):
+
+![Reliability diagram của xác suất mưa](../assets/rain_reliability.png)
+
+Bộ trộn bám sát đường chéo. `nwp_mean` (tỷ lệ mô hình báo mưa) thì không: nó chỉ là vài phiếu có/không, các bin lệch
+xa đường chéo và thưa mẫu.
+
+Brier được tách thành ba phần (Murphy, 1973): `brier = reliability − resolution + uncertainty`. *Reliability* là khoảng
+cách tới đường chéo (càng thấp càng tốt), *resolution* là khả năng tách ngày mưa khỏi ngày khô (càng cao càng tốt),
+*uncertainty* là độ khó của chính các ngày đó, giống nhau cho mọi nguồn trên cùng ngày. Brier, skill so với `nwp_mean`
+(`bss`) và ba phần, trung bình 4 thành phố × 5 lead:
+
+| Nguồn | Brier | `bss` so với `nwp_mean` | Reliability | Resolution | Uncertainty |
+|---|---|---|---|---|---|
+| blend | 0,141 | +0,303 | 0,003 | 0,101 | 0,239 |
+| `nwp_mean` | 0,207 | 0 | 0,049 | 0,080 | 0,239 |
+| Climatology | 0,176 | +0,109 | 0,005 | 0,067 | 0,239 |
+| Persistence | 0,283 | −0,411 | 0,092 | 0,047 | 0,239 |
+
+Brier theo thành phố (trung bình lead 1–5):
+
+| Nguồn | Hà Nội | Đà Nẵng | TP.HCM | Đà Lạt |
+|---|---|---|---|---|
+| blend | 0,153 | 0,171 | 0,101 | 0,137 |
+| `nwp_mean` | 0,204 | 0,236 | 0,127 | 0,261 |
+| Climatology | 0,214 | 0,212 | 0,129 | 0,148 |
+| Persistence | 0,367 | 0,347 | 0,198 | 0,220 |
+
+Bộ trộn thắng `nwp_mean` ở cả 4 thành phố và ở cả 20 ô thành phố × lead, và cũng thắng Climatology ở cả 4 thành phố.
+Skill so với `nwp_mean` là +0,25 (Hà Nội), +0,28 (Đà Nẵng), +0,21 (TP.HCM) và +0,48 (Đà Lạt). Phần lớn cải thiện đến từ
+reliability (0,049 xuống 0,003) hơn là từ resolution.
+
+Hiệu chỉnh isotonic và Platt trên các ngày cuối cửa sổ train, cùng feature mùa, đã được thử (thí nghiệm
+[#54](https://github.com/Yii-de/meteo-ml/issues/54)). Không cái nào giúp ích: hồi quy logistic vốn đã đáng tin nên bộ
+hiệu chỉnh chỉ học trên 45–72 ngày chỉ thêm nhiễu. Chúng vẫn tắt theo mặc định (`rain_calibration=None`,
+`rain_features=()`). Để vẽ lại hình, chạy `python scripts/rain_calibration_experiment.py --out <thư mục>` rồi
+`python scripts/rain_reliability_plot.py --data <thư mục> --out docs/assets/rain_reliability.png` (cần extra `notebook`).
+
 ## Kiểm chứng ERA5 bằng trạm khí tượng GHCN-Daily
 
 Vì ERA5 là dữ liệu tái phân tích dạng ô lưới (~9–25 km), `meteo.stations` kiểm tra độ lệch nhiệt độ
