@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 import meteo.blend as bl
+from meteo.analysis import brier_decomposition
 from tests.helpers import synthetic_weather
 
 
@@ -344,3 +345,164 @@ def test_cli_foundation_flags_stay_backward_compatible():
     assert both.foundation_names == ["chronos"]  # the named model wins over the bare flag
     with pytest.raises(SystemExit):
         bl.parse_args(["--foundation-model", "moirai"])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Rain calibration and extra rain features
+
+
+CHANGES_RAIN = [{"rain_calibration": "isotonic"}, {"rain_calibration": "platt"}, {"rain_features": ("wet5", "season")}]
+COMBINED = {"rain_calibration": "isotonic", "rain_features": ("wet5", "season")}
+
+
+def _drifting_rain(n: int = 900, seed: int = 4):
+    """One score x per day; rain turns more likely in the last quarter than the logistic regression learnt."""
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=(n, 1))
+    shift = np.where(np.arange(n) < int(n * 0.75), -1.0, 1.0)
+    wet = (rng.random(n) < 1 / (1 + np.exp(-(x[:, 0] + shift)))).astype(int)
+    return x, wet
+
+
+@pytest.mark.parametrize("method", bl.RAIN_CALIBRATIONS)
+def test_calibration_on_the_last_days_corrects_a_drift_the_logit_has_not_seen(method):
+    x, wet = _drifting_rain()
+    rng = np.random.default_rng(9)
+    x_new = rng.normal(size=(4000, 1))
+    wet_new = (rng.random(4000) < 1 / (1 + np.exp(-(x_new[:, 0] + 1.0)))).astype(int)  # the recent regime goes on
+
+    def brier(model):
+        return float(np.mean((model.predict(x_new) - wet_new) ** 2))
+
+    plain, calibrated = bl.RainModel(x, wet), bl.RainModel(x, wet, method)
+    assert calibrated.method == method and plain.method is None
+    assert brier(calibrated) < brier(plain) - 0.01
+
+
+def test_calibration_improves_reliability_on_over_confident_probabilities():
+    rng = np.random.default_rng(1)
+    x = rng.uniform(size=(2000, 1))
+    wet = (rng.random(2000) < np.where(x[:, 0] < 0.6, 0.05, 0.9)).astype(int)  # a step: not a logistic curve
+    plain, iso = bl.RainModel(x, wet), bl.RainModel(x, wet, "isotonic")
+    x_new = rng.uniform(size=(6000, 1))
+    wet_new = (rng.random(6000) < np.where(x_new[:, 0] < 0.6, 0.05, 0.9)).astype(int)
+    idx = pd.date_range("2024-01-01", periods=6000, freq="D", tz="UTC")
+
+    def reliability(model):
+        p = model.predict(x_new)
+        frame = pd.DataFrame({"y_true": wet_new, "y_pred": p, "proba": p}, index=idx)
+        return brier_decomposition(frame, n_bins=10)["reliability"]
+
+    assert reliability(iso) < reliability(plain)
+
+
+def test_rain_model_falls_back_to_the_plain_logit_when_it_cannot_calibrate():
+    x, wet = _drifting_rain(n=900)
+    plain = bl.RainModel(x, wet).predict(x)
+    # Too few days for the calibration tail.
+    short = bl.RainModel(x[:100], wet[:100], "isotonic")
+    assert short.method is None
+    np.testing.assert_allclose(short.predict(x), bl.RainModel(x[:100], wet[:100]).predict(x))
+    # The tail has no wet day (so there is nothing to calibrate on).
+    dry_tail = wet.copy()
+    dry_tail[-225:] = 0
+    model = bl.RainModel(x, dry_tail, "platt")
+    assert model.method is None
+    np.testing.assert_allclose(model.predict(x), bl.RainModel(x, dry_tail).predict(x))
+    # The head has one class only.
+    dry_head = wet.copy()
+    dry_head[:-225] = 0
+    assert bl.RainModel(x, dry_head, "isotonic").method is None
+    assert plain.shape == (900,)
+
+
+def test_rain_model_without_both_classes_returns_none_and_rejects_unknown_methods():
+    x = np.arange(10.0).reshape(-1, 1)
+    model = bl.RainModel(x, np.zeros(10, dtype=int), "isotonic")
+    assert not model.fitted and model.predict(x) is None
+    with pytest.raises(ValueError, match="Unknown rain calibration"):
+        bl.RainModel(x, np.arange(10) % 2, "bogus")
+
+
+def test_isotonic_probabilities_stay_in_the_unit_interval_for_new_extremes():
+    x, wet = _drifting_rain()
+    p = bl.RainModel(x, wet, "isotonic").predict(np.array([[-50.0], [0.0], [50.0]]))
+    assert ((p >= 0) & (p <= 1)).all()
+
+
+def test_rain_features_add_columns_without_changing_the_others(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1).dropna(subset=["good_precip", "noisy_precip"])
+    clim = bl.Climatology.fit(weather, table.index[-1], 1.0)
+    *_, base = bl._features(table, ["good", "noisy"], clim, 1.0)
+    *_, extra = bl._features(table, ["good", "noisy"], clim, 1.0, ("wet5", "season"))
+    assert extra.shape[1] == base.shape[1] + 3
+    np.testing.assert_allclose(extra[:, : base.shape[1]], base)
+    rains = table[["good_precip", "noisy_precip"]]
+    np.testing.assert_allclose(extra[:, base.shape[1]], (rains > bl.HEAVY_RAIN_MM).mean(axis=1))
+    angle = 2 * np.pi * (table.index.day_of_year.to_numpy() - 1) / 365.25
+    np.testing.assert_allclose(extra[:, -2:], np.column_stack([np.sin(angle), np.cos(angle)]))
+
+
+def test_season_feature_depends_on_the_calendar_only(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1).dropna(subset=["good_precip", "noisy_precip"])
+    clim = bl.Climatology.fit(weather, table.index[-1], 1.0)
+    shifted = table.copy()
+    shifted[["good_precip", "noisy_precip", "persistence_precip", "obs_precip"]] *= 3.0
+    a = bl._features(table, ["good", "noisy"], clim, 1.0, ("season",))[2][:, -2:]
+    b = bl._features(shifted, ["good", "noisy"], clim, 1.0, ("season",))[2][:, -2:]
+    np.testing.assert_allclose(a, b)
+
+
+def test_walk_forward_blend_rejects_an_unknown_rain_feature(setup):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1)
+    with pytest.raises(ValueError, match="Unknown rain feature"):
+        bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, rain_features=("humidity",))
+
+
+@pytest.mark.parametrize("variant", CHANGES_RAIN)
+def test_calibrated_blend_changes_only_the_rain_probability(setup, variant):
+    weather, nwp = setup
+    table = bl.source_table(weather, nwp, horizon=1)
+    base = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, train_min=250, test_size=60)
+    alt = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, train_min=250, test_size=60, **variant)
+    pd.testing.assert_frame_equal(base.drop(columns="blend_rain"), alt.drop(columns="blend_rain"))
+    assert not np.allclose(base["blend_rain"], alt["blend_rain"])
+    assert alt["blend_rain"].between(0, 1).all()
+
+
+@pytest.mark.parametrize("variant", [*CHANGES_RAIN, COMBINED])
+def test_rain_calibration_does_not_look_ahead(setup, variant):
+    weather, nwp = setup
+    h = 2
+    table = bl.source_table(weather, nwp, horizon=h)
+    kwargs = {"train_min": 250, "test_size": 60, **variant}
+    base = bl.walk_forward_blend(table, weather, ["good", "noisy"], h, **kwargs)
+    # Make everything observed on or after the first test day of fold k absurd: the first `h` test days of that fold
+    # are issued before (their persistence reads the day `h` earlier), so neither the calibrator nor the fit of
+    # fold k, nor the folds before it, may react.
+    for fold in (2, 4):
+        first = base.index[base["fold"] == fold][0]
+        w2 = weather.copy()
+        w2.loc[w2.index >= first, ["temp", "precip"]] = [-40.0, 400.0]
+        again = bl.walk_forward_blend(bl.source_table(w2, nwp, horizon=h), w2, ["good", "noisy"], h, **kwargs)
+        keep = base.index[base["fold"] < fold].union(base.index[base["fold"] == fold][:h])
+        pd.testing.assert_series_equal(base.loc[keep, "blend_rain"], again.loc[keep, "blend_rain"])
+
+
+def test_rain_calibration_ignores_the_labels_of_the_calibration_gap(setup):
+    weather, nwp = setup
+    h = 2
+    table = bl.source_table(weather, nwp, horizon=h)
+    kwargs = {"train_min": 250, "test_size": 60, "rain_calibration": "isotonic"}
+    base = bl.walk_forward_blend(table, weather, ["good", "noisy"], h, **kwargs)
+    fold = 3
+    first = base.index[base["fold"] == fold][0]
+    gap_days = weather.index[(weather.index > first - pd.Timedelta(days=h)) & (weather.index <= first)]
+    w2 = weather.copy()
+    w2.loc[gap_days, "precip"] = 500.0  # days inside the embargo window of the fold: never in its training set
+    again = bl.walk_forward_blend(bl.source_table(w2, nwp, horizon=h), w2, ["good", "noisy"], h, **kwargs)
+    first_day = base.index[base["fold"] == fold][0]
+    assert base.loc[first_day, "blend_rain"] == pytest.approx(again.loc[first_day, "blend_rain"])
