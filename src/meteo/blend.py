@@ -28,7 +28,7 @@ it stops at `holdout_start` too (`blend_design_end`). `include_holdout=True` is 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -489,13 +489,28 @@ def leaderboard(scores: Mapping[tuple[str, int], pd.DataFrame]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True).sort_values(["city", "horizon", "rank"], ignore_index=True)
 
 
+def foundation_names(foundation: bool | Sequence[str] = False) -> list[str]:
+    """Foundation models to blend: none (`False`/empty), every registered one (`True`) or the ones named."""
+    from meteo.foundation import FOUNDATION_MODELS
+
+    if foundation is True:
+        return list(FOUNDATION_MODELS)
+    if not foundation:
+        return []
+    names = list(dict.fromkeys(foundation))  # drop repeats, keep the order given
+    unknown = [n for n in names if n not in FOUNDATION_MODELS]
+    if unknown:
+        raise ValueError(f"Unknown foundation model(s) {unknown}. Available: {sorted(FOUNDATION_MODELS)}.")
+    return names
+
+
 def run(
     city: str,
     cfg: dict,
     horizon: int,
     models: list[str] | None = None,
     include_holdout: bool = False,
-    foundation: bool = False,
+    foundation: bool | Sequence[str] = False,
     train_min: int | None = None,
     window: int | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # pragma: no cover - needs downloaded data
@@ -509,10 +524,11 @@ def run(
         weather = weather[weather.index < blend_design_end(cfg)[0]]
     sources = {m: load_nwp_runs(city, m, cfg) for m in nwp_models}
     table = source_table(weather, sources, horizon)
-    if foundation:
+    if names := foundation_names(foundation):
         from meteo.foundation import load_zero_shot
 
-        sources["chronos"] = load_zero_shot(city, weather, table.index)
+        for name in names:  # a foundation model is a blend input, never part of `nwp_mean` (`ensemble=nwp_models`)
+            sources[name] = load_zero_shot(city, weather, table.index, name=name)
         table = source_table(weather, sources, horizon)
     preds = walk_forward_blend(
         table,
@@ -527,21 +543,40 @@ def run(
     return preds, score(preds, ["blend", "nwp_mean", *sources, *BASELINES])
 
 
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    from meteo.foundation import FOUNDATION_MODELS
+
+    parser = argparse.ArgumentParser(description="Score NWP / AI models against ERA5 and fit the EMOS blend.")
+    parser.add_argument("--city", action="append", help="city key in config.yaml (repeatable); default: hanoi")
+    parser.add_argument("--horizon", type=int, action="append", help="lead time in days (repeatable); default: 1")
+    parser.add_argument("--all", action="store_true", help="every city and lead 1-5; writes results/blend_*")
+    parser.add_argument(
+        "--foundation",
+        action="store_true",
+        help=f"also blend every foundation model ({', '.join(FOUNDATION_MODELS)}; needs [foundation])",
+    )
+    parser.add_argument(
+        "--foundation-model",
+        action="append",
+        choices=sorted(FOUNDATION_MODELS),
+        metavar="NAME",
+        help="blend only this foundation model (repeatable); implies --foundation",
+    )
+    parser.add_argument("--train-min", type=int, help="days before the first blend fit (default: config.yaml)")
+    parser.add_argument("--window", type=int, help="rolling training window in days (default: config.yaml)")
+    parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
+    args = parser.parse_args(argv)
+    args.foundation_names = foundation_names(args.foundation_model or args.foundation)
+    return args
+
+
 def main() -> None:  # pragma: no cover - thin CLI wrapper
     import json
     import subprocess
 
     from meteo.pipeline import ROOT, load_config
 
-    parser = argparse.ArgumentParser(description="Score NWP / AI models against ERA5 and fit the EMOS blend.")
-    parser.add_argument("--city", action="append", help="city key in config.yaml (repeatable); default: hanoi")
-    parser.add_argument("--horizon", type=int, action="append", help="lead time in days (repeatable); default: 1")
-    parser.add_argument("--all", action="store_true", help="every city and lead 1-5; writes results/blend_*")
-    parser.add_argument("--foundation", action="store_true", help="also blend Chronos-Bolt (needs [foundation])")
-    parser.add_argument("--train-min", type=int, help="days before the first blend fit (default: config.yaml)")
-    parser.add_argument("--window", type=int, help="rolling training window in days (default: config.yaml)")
-    parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
-    args = parser.parse_args()
+    args = parse_args()
     cfg = load_config()
     cities = list(cfg["cities"]) if args.all else (args.city or ["hanoi"])
     horizons = [1, 2, 3, 4, 5] if args.all else (args.horizon or [1])
@@ -555,7 +590,7 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
                 cfg,
                 h,
                 include_holdout=args.include_holdout,
-                foundation=args.foundation,
+                foundation=args.foundation_names,
                 train_min=args.train_min,
                 window=args.window,
             )
@@ -581,7 +616,7 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
             "blend_design_end": f"{end:%Y-%m-%d}",
             "train_min": train_min,
             "window": window,
-            "foundation": args.foundation,
+            "foundation": args.foundation_names,
         }
         (out / f"blend_leaderboard_{tag}.json").write_text(json.dumps(meta, indent=2))
         print(f"\nWrote results/blend_leaderboard_{tag}.csv")
