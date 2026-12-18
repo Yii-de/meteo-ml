@@ -320,7 +320,8 @@ def live_blend(
     closed day, one day older than in training because today has not closed yet.
     """
     threshold = rain_threshold_mm
-    today = pd.Timestamp(today).normalize()
+    today = pd.Timestamp(today)
+    today = (today.tz_localize("UTC") if today.tzinfo is None else today.tz_convert("UTC")).normalize()
     last_obs = weather.index[-1]
     models = list(archive)
     ensemble = models if ensemble is None else ensemble

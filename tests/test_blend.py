@@ -287,3 +287,12 @@ def test_live_blend_follows_todays_runs_and_survives_missing_ones(setup):
     assert warm["blend_temp"].iloc[0] > base["blend_temp"].iloc[0] + 1
     none = bl.live_blend(weather, nwp, {}, today=today, window=120, lead_days=(1,))
     assert np.isnan(none["blend_temp"].iloc[0]) and np.isnan(none["nwp_mean_temp"].iloc[0])
+
+
+def test_live_blend_accepts_a_naive_today_as_utc(setup):
+    weather, nwp = setup
+    today = weather.index[-1] + pd.Timedelta(days=1)
+    naive = today.tz_localize(None).strftime("%Y-%m-%d")
+    out = bl.live_blend(weather, nwp, _live(weather, nwp, today), today=naive, window=120, lead_days=(1,))
+    ref = bl.live_blend(weather, nwp, _live(weather, nwp, today), today=today, window=120, lead_days=(1,))
+    pd.testing.assert_frame_equal(out, ref)
