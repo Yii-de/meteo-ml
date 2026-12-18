@@ -32,7 +32,12 @@ function render() {
   const present = new Set(rows.map((r) => r.source));
   const order = board.sources.map((s) => s.key).filter((k) => present.has(k));
   const at = (src, h) => rows.find((r) => r.source === src && r.horizon === h);
-  const blendFirst = leads.filter((h) => at("blend", h)?.rank === 1).length;
+  // Rank by the metric on screen (the CSV rank follows CRPS skill only): 1 + sources with a strictly higher skill.
+  const rankOf = (src, h) => {
+    const v = at(src, h)?.[col];
+    return v == null ? null : 1 + rows.filter((r) => r.horizon === h && r[col] != null && r[col] > v).length;
+  };
+  const blendFirst = leads.filter((h) => rankOf("blend", h) === 1).length;
   const cover = leads.map((h) => at("blend", h)?.cover80).filter((v) => v != null);
 
   const kinds = { blend: "bộ trộn", physics: "vật lý", ai: "AI", foundation: "foundation", reference: "tham chiếu", baseline: "baseline" };
@@ -45,7 +50,7 @@ function render() {
         ${leads.map((h) => {
           const r = at(k, h);
           const v = r?.[col];
-          return `<td class="heat" style="${heat(v)}" title="${r ? `hạng ${r.rank} · MAE ${fmt.num(r.mae, 2)}° · Brier ${fmt.num(r.brier, 3)}` : ""}">${fmt.signed(v)}</td>`;
+          return `<td class="heat" style="${heat(v)}" title="${r ? `hạng ${rankOf(k, h) ?? "–"} · MAE ${fmt.num(r.mae, 2)}° · Brier ${fmt.num(r.brier, 3)}` : ""}">${fmt.signed(v)}</td>`;
         }).join("")}
         <td class="muted">${at(k, leads[0])?.n ?? "–"}</td></tr>`;
     }).join("")}</tbody></table></div>
