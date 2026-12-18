@@ -47,6 +47,7 @@ Chạy walk-forward mọi mô hình trên giai đoạn Design; in bảng tổng 
 |---|---|
 | `--city CITY`, `--horizon N` | một thành phố và lead (lặp lại được; mặc định `hanoi`, `1`) |
 | `--all` | mọi thành phố và lead 1–5; ghi `results/blend_leaderboard_design.csv` và metadata `.json` |
-| `--foundation` | trộn thêm Chronos-Bolt (cần extra `[foundation]`) |
+| `--foundation` | trộn thêm mọi foundation model: Chronos-Bolt và TimesFM 2.5 (cần extra `[foundation]`) |
+| `--foundation-model NAME` | chỉ trộn foundation model này, `chronos` hoặc `timesfm` (lặp lại được); tự bật `--foundation` |
 | `--train-min DAYS`, `--window DAYS` | ghi đè `blend.train_min` và `blend.window` trong `config.yaml` |
 | `--include-holdout` | **chỉ dùng cho lần chạy Holdout duy nhất** |

@@ -47,6 +47,7 @@ Walk-forward run of every model on the Design period; prints the summary table a
 |---|---|
 | `--city CITY`, `--horizon N` | one city and lead (repeatable; default `hanoi`, `1`) |
 | `--all` | every city and lead 1–5; writes `results/blend_leaderboard_design.csv` and its `.json` metadata |
-| `--foundation` | also blend Chronos-Bolt (needs the `[foundation]` extra) |
+| `--foundation` | also blend every foundation model: Chronos-Bolt and TimesFM 2.5 (needs the `[foundation]` extra) |
+| `--foundation-model NAME` | blend only this foundation model, `chronos` or `timesfm` (repeatable); implies `--foundation` |
 | `--train-min DAYS`, `--window DAYS` | override `blend.train_min` and `blend.window` from `config.yaml` |
 | `--include-holdout` | **one-off holdout run only** |
