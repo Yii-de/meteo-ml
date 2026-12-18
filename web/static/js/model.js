@@ -298,8 +298,9 @@ function drawDiagnostics(d) {
   const diag = d.diagnostics;
   const err = d.task === "temp" ? "mae" : "brier";
   const errName = d.task === "temp" ? "MAE (°C)" : "Brier";
+  const unit = d.tf === "1d" ? "ngày" : "giờ";
   const seasons = diag.by_season.map((r) => `<div class="kpi"><div class="k">${SEASON[r.season] ?? r.season}</div>
-    <div class="v">${fmt.num(r[err], d.task === "temp" ? 2 : 3)}</div><div class="d">${errName} · ${r.n.toLocaleString("vi-VN")} ngày</div></div>`);
+    <div class="v">${fmt.num(r[err], d.task === "temp" ? 2 : 3)}</div><div class="d">${errName} · ${r.n.toLocaleString("vi-VN")} ${unit}</div></div>`);
   const rain = d.task === "rain";
   $("diagnostics").innerHTML = `
     <div class="kpis">${seasons.join("")}${rain ? `<div class="kpi"><div class="k"><abbr title="Expected Calibration Error: chênh lệch trung bình giữa xác suất dự báo và tần suất mưa thật">ECE</abbr></div>
@@ -324,7 +325,7 @@ function drawDiagnostics(d) {
       { x: [0, 1], y: [0, 1], mode: "lines", line: { color: css("--axis"), width: 1.5, dash: "dash" }, hoverinfo: "skip" },
       { x: bins.map((b) => b.mean_proba), y: bins.map((b) => b.observed_freq), mode: "lines+markers", line: { color: c, width: 2 },
         marker: { size: bins.map((b) => 8 + 10 * Math.sqrt(b.n / Math.max(...bins.map((x) => x.n)))), color: c, line: { color: css("--surface"), width: 2 } },
-        customdata: bins.map((b) => b.n), hovertemplate: "Dự báo %{x:.0%} → mưa thật %{y:.0%} (%{customdata} ngày)<extra></extra>" },
+        customdata: bins.map((b) => b.n), hovertemplate: "Dự báo %{x:.0%} → mưa thật %{y:.0%} (%{customdata} ${unit})<extra></extra>" },
     ],
     layout: baseLayout({ hovermode: "closest", xaxis: { range: [0, 1], tickformat: ".0%", title: { text: "Xác suất dự báo" } },
       yaxis: { range: [0, 1], tickformat: ".0%", title: { text: "Tần suất mưa thật" } } }),
