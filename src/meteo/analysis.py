@@ -24,9 +24,11 @@ __all__ = [
     "CITY_REGION",
     "RAINY_MONTHS",
     "assert_design_only",
+    "brier_decomposition",
     "error_by_month",
     "error_by_season",
     "expected_calibration_error",
+    "rain_reliability_table",
     "region_of",
     "reliability_bins",
     "season_labels",
@@ -197,3 +199,78 @@ def expected_calibration_error(bins: pd.DataFrame) -> float:
     if total == 0:
         return float("nan")
     return float((filled["n"] * filled["gap"].abs()).sum() / total)
+
+
+def brier_decomposition(
+    predictions: pd.DataFrame,
+    *,
+    n_bins: int = 10,
+    holdout_start: str | pd.Timestamp | None = None,
+) -> pd.Series:
+    """Murphy decomposition of the rain Brier score on `n_bins` equal-width probability bins.
+
+    With `N` forecasts, bin sizes `n_k`, mean forecasts `p_k`, observed frequencies `o_k` and overall rain
+    frequency `o`:
+
+    - `reliability = sum(n_k / N * (p_k - o_k)^2)`: how far the stated probabilities are from what happened
+      (lower is better, 0 when calibrated);
+    - `resolution = sum(n_k / N * (o_k - o)^2)`: how much the forecasts separate wet from dry days (higher is better);
+    - `uncertainty = o * (1 - o)`: the difficulty of the days themselves, the same for every source on the same days.
+
+    Then `brier ~ reliability - resolution + uncertainty`. The identity is exact when every forecast in a bin has the
+    same value (always the case for a 0/1 forecast such as a single model's rain call, which only fills 2 bins);
+    otherwise the spread of the forecasts inside a bin makes up `binning_error = brier - (rel - res + unc)`.
+    `brier` is computed from the forecasts directly, `n` is the number of days.
+    """
+    bins = reliability_bins(predictions, n_bins=n_bins, holdout_start=holdout_start)
+    filled = bins[bins["n"] > 0]
+    n = int(filled["n"].sum())
+    if n == 0:
+        return pd.Series(
+            {"n": 0, "brier": np.nan, "reliability": np.nan, "resolution": np.nan, "uncertainty": np.nan,
+             "binning_error": np.nan}
+        )  # fmt: skip
+    weight = filled["n"] / n
+    rain_rate = float(predictions["y_true"].mean())
+    reliability = float((weight * (filled["mean_proba"] - filled["observed_freq"]) ** 2).sum())
+    resolution = float((weight * (filled["observed_freq"] - rain_rate) ** 2).sum())
+    uncertainty = rain_rate * (1.0 - rain_rate)
+    brier = float(((predictions["proba"] - predictions["y_true"]) ** 2).mean())
+    return pd.Series(
+        {
+            "n": n,
+            "brier": brier,
+            "reliability": reliability,
+            "resolution": resolution,
+            "uncertainty": uncertainty,
+            "binning_error": brier - (reliability - resolution + uncertainty),
+        }
+    )
+
+
+def rain_reliability_table(
+    preds: pd.DataFrame,
+    sources: list[str],
+    *,
+    n_bins: int = 10,
+    holdout_start: str | pd.Timestamp | None = None,
+) -> pd.DataFrame:
+    """`brier_decomposition` of every source's rain probability `{source}_rain` from `meteo.blend` predictions.
+
+    `preds` has `obs_rain` (0/1) and one `{source}_rain` column per source. Each source is scored on the days where
+    it has a forecast, so compare `brier` and the components across sources with the same `n` only.
+    The result has one row per source, plus `ece` (expected calibration error) next to the Murphy terms.
+    """
+    rows = {}
+    for src in sources:
+        frame = pd.DataFrame(
+            {"y_true": preds["obs_rain"], "y_pred": preds[f"{src}_rain"], "proba": preds[f"{src}_rain"]}
+        )
+        frame = frame.dropna()
+        row = brier_decomposition(frame, n_bins=n_bins, holdout_start=holdout_start)
+        row["ece"] = expected_calibration_error(reliability_bins(frame, n_bins=n_bins, holdout_start=holdout_start))
+        rows[src] = row
+    out = pd.DataFrame(rows).T
+    out["n"] = out["n"].astype(int)
+    out.index.name = "source"
+    return out

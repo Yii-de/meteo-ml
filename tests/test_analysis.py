@@ -7,9 +7,11 @@ import pytest
 from meteo.analysis import (
     RAINY_MONTHS,
     assert_design_only,
+    brier_decomposition,
     error_by_month,
     error_by_season,
     expected_calibration_error,
+    rain_reliability_table,
     region_of,
     reliability_bins,
     season_labels,
@@ -220,3 +222,67 @@ def test_predictions_without_a_datetime_index_are_rejected():
     preds = _rain_predictions(n=30).reset_index(drop=True)
     with pytest.raises(ValueError, match="DatetimeIndex"):
         error_by_month(preds, "rain")
+
+
+def _rain_frame(proba, y):
+    proba = np.asarray(proba, dtype=float)
+    idx = pd.date_range("2024-01-01", periods=len(proba), freq="D", tz="UTC")
+    return pd.DataFrame({"y_true": np.asarray(y, dtype=float), "y_pred": proba, "proba": proba}, index=idx)
+
+
+def test_brier_decomposition_matches_a_hand_computation():
+    # Two bins with constant forecasts: 0.2 (4 days, 1 wet) and 0.8 (4 days, 3 wet). Overall rain rate 0.5.
+    frame = _rain_frame([0.2] * 4 + [0.8] * 4, [1, 0, 0, 0, 1, 1, 1, 0])
+    d = brier_decomposition(frame, n_bins=10)
+    assert d["n"] == 8
+    # Bin 1: mean 0.2, observed 0.25. Bin 2: mean 0.8, observed 0.75. Both gaps are 0.05.
+    assert d["reliability"] == pytest.approx(0.05**2)
+    assert d["resolution"] == pytest.approx(0.25**2)  # |0.25 - 0.5| and |0.75 - 0.5|
+    assert d["uncertainty"] == pytest.approx(0.25)
+    assert d["brier"] == pytest.approx(0.5 * (0.25 * 0.64 + 0.75 * 0.04) + 0.5 * (0.75 * 0.04 + 0.25 * 0.64))
+    assert d["binning_error"] == pytest.approx(0.0, abs=1e-12)
+    assert d["reliability"] - d["resolution"] + d["uncertainty"] == pytest.approx(d["brier"])
+
+
+def test_brier_decomposition_sums_to_the_brier_score_up_to_the_binning_error():
+    rng = np.random.default_rng(3)
+    proba = rng.random(5000)
+    y = (rng.random(5000) < proba**2).astype(int)  # forecasts are over-confident about rain
+    d = brier_decomposition(_rain_frame(proba, y), n_bins=10)
+    assert abs(d["binning_error"]) < 0.01
+    assert d["reliability"] > 0.02  # the miscalibration shows up as reliability, not as resolution
+    fine = brier_decomposition(_rain_frame(proba, y), n_bins=50)
+    assert abs(fine["binning_error"]) < abs(d["binning_error"])
+
+
+def test_brier_decomposition_is_exact_for_yes_no_forecasts_and_handles_no_data():
+    frame = _rain_frame([0.0, 0.0, 1.0, 1.0, 1.0], [0, 1, 1, 1, 0])
+    d = brier_decomposition(frame, n_bins=10)
+    assert d["binning_error"] == pytest.approx(0.0, abs=1e-12)
+    empty = brier_decomposition(frame.iloc[:0])
+    assert empty["n"] == 0 and np.isnan(empty["brier"])
+
+
+def test_rain_reliability_table_scores_each_source_on_its_own_days():
+    idx = pd.date_range("2024-01-01", periods=6, freq="D", tz="UTC")
+    preds = pd.DataFrame(
+        {
+            "obs_rain": [1, 0, 1, 0, 1, 0],
+            "blend_rain": [0.9, 0.1, 0.8, 0.2, 0.7, 0.3],
+            "late_rain": [np.nan, np.nan, 1.0, 0.0, 1.0, 1.0],
+        },
+        index=idx,
+    )
+    t = rain_reliability_table(preds, ["blend", "late"])
+    assert list(t.index) == ["blend", "late"] and t.loc["blend", "n"] == 6 and t.loc["late", "n"] == 4
+    assert t.loc["blend", "brier"] == pytest.approx(np.mean([0.01, 0.01, 0.04, 0.04, 0.09, 0.09]))
+    assert t.loc["late", "brier"] == pytest.approx(0.25)
+    assert {"reliability", "resolution", "uncertainty", "ece"} <= set(t.columns)
+    assert t.loc["blend", "ece"] >= 0
+
+
+def test_rain_reliability_table_rejects_the_holdout():
+    idx = pd.date_range("2025-01-01", periods=3, freq="D", tz="UTC")
+    preds = pd.DataFrame({"obs_rain": [0, 1, 0], "blend_rain": [0.1, 0.9, 0.2]}, index=idx)
+    with pytest.raises(ValueError, match="holdout_start"):
+        rain_reliability_table(preds, ["blend"], holdout_start="2025-01-01")
