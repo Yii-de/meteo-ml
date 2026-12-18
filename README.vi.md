@@ -67,7 +67,7 @@ Bộ trộn đứng đầu cả 20 ô thành phố × lead, và khoảng 80% c�
 trữ theo lead chỉ có từ 2021–2025, nên giai đoạn Design có nhiều mô hình còn ngắn cho tới khi có quyết định ở
 [#29](https://github.com/Yii-de/meteo-ml/issues/29).
 
-**Kiểm chứng ERA5 bằng trạm GHCN-Daily (Design 2016–2024, `TAVG`):** Hà Nội Nội Bài (`VMM00048820`, n=3.274): MAE
+**Kiểm chứng ERA5 bằng trạm GHCN-Daily (Design `2016-01-01`–`2024-12-31`, `TAVG`):** Hà Nội Nội Bài (`VMM00048820`, n=3.274): MAE
 1,17 °C, bias −0,83 °C, $r=0{,}98$; Đà Nẵng (`VMM00048855`, n=3.275): MAE 0,92 °C, bias −0,64 °C, $r=0{,}96$; TP.HCM Tân
 Sơn Hòa (`VM000048900`, n=3.274): MAE 1,16 °C, bias −1,13 °C, $r=0{,}87$ (xem
 [phương pháp](https://yii-de.github.io/meteo-ml/vi/explanation/methodology/)).
