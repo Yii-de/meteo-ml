@@ -12,7 +12,9 @@ For each city and lead time `h` (days), every source forecasts the ERA5 daily va
     Fitted on its own training days, EMOS underestimates its error on new days, so the spread is then stretched by
     the root-mean-square standardised error of the blend's earlier out-of-sample forecasts (`spread_factor`);
   - rain (`precip > rain_threshold_mm`): logistic regression on the models' rain amounts, the share of models
-    that forecast rain, persistence and the climatological rain frequency.
+    that forecast rain, persistence and the climatological rain frequency. Optionally (`rain_calibration`) the
+    probability is calibrated by isotonic regression or Platt scaling on the last days of the training window, and
+    `rain_features` adds the share of models above 5 mm and a calendar season.
 
 Scores lead with skill against the raw multi-model mean (`nwp_mean`), the forecast a user can already get for
 free: temperature CRPS (equal to the absolute error for a single-valued forecast) and rain Brier score. MAE, RMSE,
@@ -35,6 +37,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from scipy.stats import norm
+from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 
 from meteo.validation import walk_forward_splits
@@ -44,6 +47,11 @@ MIN_MODEL_COVERAGE = 0.5  # a model enters a fold's blend only if it forecast at
 MIN_RECAL_DAYS = 60  # earlier out-of-sample days needed before the spread is recalibrated
 RECAL_DAYS = 180  # recalibrate on at most this many of the most recent out-of-sample days
 Z80 = norm.ppf(0.9)
+RAIN_CALIBRATIONS: tuple[str, ...] = ("isotonic", "platt")
+RAIN_FEATURES: tuple[str, ...] = ("wet5", "season")
+HEAVY_RAIN_MM = 5.0  # "wet5": share of models forecasting more than this many mm
+CALIBRATION_SHARE = 0.25  # the last share of a fold's training window is held out to calibrate the rain probability
+MIN_CALIBRATION_DAYS = 60  # fewer calibration days than this and the rain probability stays uncalibrated
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -158,22 +166,98 @@ def _filled(block: pd.DataFrame) -> pd.DataFrame:
     return block.apply(lambda col: col.fillna(block.mean(axis=1)))
 
 
-def _features(table: pd.DataFrame, models: list[str], clim: Climatology, threshold: float):
+def _features(
+    table: pd.DataFrame,
+    models: list[str],
+    clim: Climatology,
+    threshold: float,
+    rain_features: Sequence[str] = (),
+):
+    """Design matrices of the temperature EMOS, its spread, and the rain logistic regression.
+
+    `rain_features` adds columns to the rain matrix: `wet5` (share of models forecasting more than `HEAVY_RAIN_MM`)
+    and `season` (annual sine and cosine of the target day, a calendar-only rainy/dry season that needs no
+    observation and suits every city).
+    """
     temps = _filled(table[[f"{m}_temp" for m in models]])
     rains = _filled(table[[f"{m}_precip" for m in models]])
     clim_temp = clim.temp(table.index)
     x_temp = np.column_stack([temps.to_numpy(), table["persistence_temp"].to_numpy(), clim_temp])
     spread = temps.std(axis=1, ddof=0).fillna(0.0).to_numpy()
     wet_share = (rains > threshold).mean(axis=1).to_numpy()
-    x_rain = np.column_stack(
-        [
-            np.log1p(rains.clip(lower=0).to_numpy()),
-            wet_share,
-            (table["persistence_precip"] > threshold).astype(float).to_numpy(),
-            clim.rain(table.index),
-        ]
-    )
-    return x_temp, spread, x_rain
+    columns = [
+        np.log1p(rains.clip(lower=0).to_numpy()),
+        wet_share,
+        (table["persistence_precip"] > threshold).astype(float).to_numpy(),
+        clim.rain(table.index),
+    ]
+    if "wet5" in rain_features:
+        columns.append((rains > HEAVY_RAIN_MM).mean(axis=1).to_numpy())
+    if "season" in rain_features:
+        angle = 2 * np.pi * (table.index.day_of_year.to_numpy() - 1) / 365.25
+        columns.extend([np.sin(angle), np.cos(angle)])
+    return x_temp, spread, np.column_stack(columns)
+
+
+class RainModel:
+    """Logistic regression for rain, optionally calibrated on the last days of its training window.
+
+    The days are in time order. With a `method` ("isotonic" or "platt") the logistic regression is fitted on the first
+    `1 - share` of them and the calibrator on the probabilities it gives for the last `share` (days it has not
+    seen): isotonic regression (monotone, clipped to the range seen) or Platt scaling (a logistic curve on the
+    log-odds).
+    Both see only days of the training window, which `walk_forward_blend` ends `horizon` days before the first
+    test day, so no test-day label reaches the calibrator.
+
+    The probability stays uncalibrated (the logistic regression fitted on the whole window) when the window has too
+    few calibration days or when the head or the tail of the window has only wet or only dry days.
+    `fitted` is False when the window has one class only; `predict` then returns None and the caller must fall back.
+    """
+
+    def __init__(
+        self,
+        x: np.ndarray,
+        wet: np.ndarray,
+        method: str | None = None,
+        share: float = CALIBRATION_SHARE,
+        min_days: int = MIN_CALIBRATION_DAYS,
+    ):
+        if method is not None and method not in RAIN_CALIBRATIONS:
+            raise ValueError(f"Unknown rain calibration {method!r}; expected one of {RAIN_CALIBRATIONS} or None.")
+        self.method = None
+        self._calibrator = None
+        self._logit = LogisticRegression(C=1.0, max_iter=1000)
+        self.fitted = len(set(wet)) == 2
+        if not self.fitted:
+            return
+        n_tail = int(round(len(wet) * share))
+        head, tail = slice(0, len(wet) - n_tail), slice(len(wet) - n_tail, None)
+        if method is None or n_tail < min_days or len(set(wet[head])) < 2 or len(set(wet[tail])) < 2:
+            self._logit.fit(x, wet)
+            return
+        self._logit.fit(x[head], wet[head])
+        raw = self._logit.predict_proba(x[tail])[:, 1]
+        if method == "isotonic":
+            self._calibrator = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(raw, wet[tail])
+        else:
+            self._calibrator = LogisticRegression(max_iter=1000).fit(self._log_odds(raw), wet[tail])
+        self.method = method
+
+    @staticmethod
+    def _log_odds(p: np.ndarray) -> np.ndarray:
+        p = np.clip(p, 1e-6, 1 - 1e-6)
+        return np.log(p / (1 - p)).reshape(-1, 1)
+
+    def predict(self, x: np.ndarray) -> np.ndarray | None:
+        """Rain probability of each row, or None when the training window had one class only."""
+        if not self.fitted:
+            return None
+        raw = self._logit.predict_proba(x)[:, 1]
+        if self._calibrator is None:
+            return raw
+        if self.method == "isotonic":
+            return np.asarray(self._calibrator.predict(raw), dtype=float)
+        return self._calibrator.predict_proba(self._log_odds(raw))[:, 1]
 
 
 def spread_factor(z: pd.Series, issued: pd.Timestamp, min_days: int = MIN_RECAL_DAYS, days: int = RECAL_DAYS) -> float:
@@ -198,17 +282,26 @@ class BlendFit:
     models: list[str]
     climatology: Climatology
     emos: Emos
-    logit: LogisticRegression | None
+    rain: RainModel
     threshold: float
+    rain_features: tuple[str, ...] = ()
 
 
 def fit_blend(
-    train: pd.DataFrame, weather: pd.DataFrame, models: list[str], climatology_before: pd.Timestamp, threshold: float
+    train: pd.DataFrame,
+    weather: pd.DataFrame,
+    models: list[str],
+    climatology_before: pd.Timestamp,
+    threshold: float,
+    *,
+    rain_calibration: str | None = None,
+    rain_features: Sequence[str] = (),
 ) -> BlendFit | None:
     """Fit the blend on `train` rows (a `source_table` slice); None when no model covers enough of them.
 
     Climatology uses ERA5 days strictly before `climatology_before`; models forecasting less than
-    `MIN_MODEL_COVERAGE` of the training days are left out.
+    `MIN_MODEL_COVERAGE` of the training days are left out. `rain_calibration` and `rain_features` are passed to
+    `RainModel` and `_features` (see `walk_forward_blend`).
     """
     clim = Climatology.fit(weather, climatology_before, threshold)
     used = [m for m in models if train[f"{m}_temp"].notna().mean() >= MIN_MODEL_COVERAGE]
@@ -217,11 +310,11 @@ def fit_blend(
     train = train[train[[f"{m}_temp" for m in used]].notna().any(axis=1) & train["persistence_temp"].notna()]
     if train.empty:
         return None
-    xt, st, xr = _features(train, used, clim, threshold)
+    xt, st, xr = _features(train, used, clim, threshold, rain_features)
     emos = Emos.fit(xt, st, train["obs_temp"].to_numpy())
     wet = (train["obs_precip"] > threshold).astype(int).to_numpy()
-    logit = LogisticRegression(C=1.0, max_iter=1000).fit(xr, wet) if len(set(wet)) == 2 else None
-    return BlendFit(used, clim, emos, logit, threshold)
+    rain = RainModel(xr, wet, rain_calibration)
+    return BlendFit(used, clim, emos, rain, threshold, tuple(rain_features))
 
 
 def usable_rows(fit: BlendFit, rows: pd.DataFrame) -> pd.DataFrame:
@@ -231,10 +324,10 @@ def usable_rows(fit: BlendFit, rows: pd.DataFrame) -> pd.DataFrame:
 
 def predict_blend(fit: BlendFit, rows: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Mean and (raw, not recalibrated) standard deviation of temperature, and the rain probability."""
-    xt, st, xr = _features(rows, fit.models, fit.climatology, fit.threshold)
+    xt, st, xr = _features(rows, fit.models, fit.climatology, fit.threshold, fit.rain_features)
     mu, sigma = fit.emos.predict(xt, st)
-    rain = fit.logit.predict_proba(xr)[:, 1] if fit.logit is not None else fit.climatology.rain(rows.index)
-    return mu, sigma, rain
+    rain = fit.rain.predict(xr)
+    return mu, sigma, rain if rain is not None else fit.climatology.rain(rows.index)
 
 
 def walk_forward_blend(
@@ -249,6 +342,8 @@ def walk_forward_blend(
     ensemble: list[str] | None = None,
     window: int | None = None,
     recalibrate: bool = True,
+    rain_calibration: str | None = None,
+    rain_features: Sequence[str] = (),
 ) -> pd.DataFrame:
     """Out-of-sample forecasts of every source and of the blend, one row per test day.
 
@@ -257,7 +352,14 @@ def walk_forward_blend(
     only, as in rolling-window EMOS: a model with a short archive then enters the blend once it covers that window,
     and seasonal biases are tracked. `None` uses the whole expanding window. `recalibrate` stretches the spread by
     `spread_factor` of the earlier folds (`blend_spread_factor` records it).
+
+    `rain_calibration` (None, "isotonic" or "platt") calibrates the rain probability on the last days of each fold's
+    training window (`RainModel`), and `rain_features` ("wet5", "season") adds columns to the rain regression.
+    The defaults keep the plain logistic regression.
     """
+    unknown = [f for f in rain_features if f not in RAIN_FEATURES]
+    if unknown:
+        raise ValueError(f"Unknown rain feature(s) {unknown}; expected some of {RAIN_FEATURES}.")
     ensemble = models if ensemble is None else ensemble
     threshold = rain_threshold_mm
     rows = []
@@ -269,7 +371,15 @@ def walk_forward_blend(
             train_idx = train_idx[-window:]
         train, test = table.iloc[train_idx], table.iloc[test_idx]
         # Climatology may use every ERA5 day observed before the first test day minus the lead time.
-        fit = fit_blend(train, weather, models, test.index[0] - pd.Timedelta(days=horizon - 1), threshold)
+        fit = fit_blend(
+            train,
+            weather,
+            models,
+            test.index[0] - pd.Timedelta(days=horizon - 1),
+            threshold,
+            rain_calibration=rain_calibration,
+            rain_features=rain_features,
+        )
         if fit is None:
             continue
         used, clim = fit.models, fit.climatology
@@ -513,6 +623,8 @@ def run(
     foundation: bool | Sequence[str] = False,
     train_min: int | None = None,
     window: int | None = None,
+    rain_calibration: str | None = None,
+    rain_features: Sequence[str] = (),
 ) -> tuple[pd.DataFrame, pd.DataFrame]:  # pragma: no cover - needs downloaded data
     from meteo.data import load_weather
     from meteo.nwp_archive import NWP_MODELS, load_nwp_runs
@@ -539,6 +651,8 @@ def run(
         train_min=train_min,
         ensemble=nwp_models,
         window=window,
+        rain_calibration=rain_calibration,
+        rain_features=rain_features,
     )
     return preds, score(preds, ["blend", "nwp_mean", *sources, *BASELINES])
 
@@ -564,6 +678,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--train-min", type=int, help="days before the first blend fit (default: config.yaml)")
     parser.add_argument("--window", type=int, help="rolling training window in days (default: config.yaml)")
+    parser.add_argument("--rain-calibration", choices=RAIN_CALIBRATIONS, help="calibrate the rain probability")
+    parser.add_argument(
+        "--rain-feature", action="append", choices=RAIN_FEATURES, help="extra rain feature (repeatable)"
+    )
     parser.add_argument("--include-holdout", action="store_true", help="Phase 4 only: score the holdout too")
     args = parser.parse_args(argv)
     args.foundation_names = foundation_names(args.foundation_model or args.foundation)
@@ -593,6 +711,8 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
                 foundation=args.foundation_names,
                 train_min=args.train_min,
                 window=args.window,
+                rain_calibration=args.rain_calibration,
+                rain_features=args.rain_feature or (),
             )
             if preds.empty:
                 print(f"\n{city} · +{h} day · not enough data")
@@ -617,6 +737,8 @@ def main() -> None:  # pragma: no cover - thin CLI wrapper
             "train_min": train_min,
             "window": window,
             "foundation": args.foundation_names,
+            "rain_calibration": args.rain_calibration,
+            "rain_features": args.rain_feature or [],
         }
         (out / f"blend_leaderboard_{tag}.json").write_text(json.dumps(meta, indent=2))
         print(f"\nWrote results/blend_leaderboard_{tag}.csv")
