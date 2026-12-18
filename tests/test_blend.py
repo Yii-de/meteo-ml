@@ -321,3 +321,26 @@ def test_live_blend_trains_on_the_persistence_lag_it_forecasts_with(setup, monke
     monkeypatch.setattr(bl, "source_table", spy)
     bl.live_blend(weather, nwp, _live(weather, nwp, today), today=today, window=120, lead_days=(1, 2))
     assert lags == [(1, 2), (2, 3)]  # target today + h is h + 1 days after the last observation
+
+
+def test_foundation_names_select_none_all_or_the_named_models():
+    from meteo.foundation import FOUNDATION_MODELS
+
+    assert bl.foundation_names() == bl.foundation_names(False) == bl.foundation_names([]) == []
+    assert bl.foundation_names(True) == list(FOUNDATION_MODELS)
+    assert bl.foundation_names(["timesfm"]) == ["timesfm"]
+    assert bl.foundation_names(["timesfm", "chronos", "timesfm"]) == ["timesfm", "chronos"]
+    with pytest.raises(ValueError, match="Unknown foundation model"):
+        bl.foundation_names(["moirai"])
+
+
+def test_cli_foundation_flags_stay_backward_compatible():
+    from meteo.foundation import FOUNDATION_MODELS
+
+    assert bl.parse_args([]).foundation_names == []
+    assert bl.parse_args(["--foundation"]).foundation_names == list(FOUNDATION_MODELS)  # old flag: all models
+    assert bl.parse_args(["--foundation-model", "timesfm"]).foundation_names == ["timesfm"]
+    both = bl.parse_args(["--foundation", "--foundation-model", "chronos"])
+    assert both.foundation_names == ["chronos"]  # the named model wins over the bare flag
+    with pytest.raises(SystemExit):
+        bl.parse_args(["--foundation-model", "moirai"])
