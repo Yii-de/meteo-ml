@@ -82,6 +82,19 @@ bias −0.83 °C, $r=0.98$; Da Nang (`VMM00048855`, n=3,275): MAE 0.92 °C, bias
 Tan Son Hoa (`VM000048900`, n=3,274): MAE 1.16 °C, bias −1.13 °C, $r=0.87$ (see
 [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/)).
 
+### Holdout & Error Analysis
+
+The one-time ERA5 Holdout evaluation (`>= 2025-01-01`) is gated by `holdout_released: false` in `config.yaml` and
+reserved for the final Phase 4 run (`python -m meteo.pipeline --all --include-holdout`). You can inspect Design vs
+Holdout tables, Reliability Diagrams, Cost-Loss Economic Value curves, and monthly/seasonal error breakdowns
+interactively via `streamlit run app.py` (see [docs/GIAI-THICH.md](docs/GIAI-THICH.md) for the Vietnamese guide).
+
+Typical error patterns observed during Design-period seasonal analysis:
+- **Seasonal transitions & convective rain:** Rain Brier scores and temperature MAE peak during monsoon transitions
+  (April–May and September–November) when localized convective storms are poorly captured by daily-scale features.
+- **Regional monsoon shift:** Central Vietnam (`danang`) exhibits its highest rain errors in autumn-winter (Sep–Dec),
+  whereas Northern (`hanoi`) and Southern (`hcmc`, `dalat`) cities peak during the summer monsoon (May–Oct/Nov).
+
 ## Installation
 
 Requirements: Python 3.11–3.13 and Git. No API key is needed; data comes from the free Open-Meteo APIs.
@@ -111,6 +124,7 @@ python -m meteo.pipeline --all
 
 # Apps
 uvicorn meteo.api:app --reload                          # web app at http://127.0.0.1:8000
+streamlit run app.py                                    # interactive Streamlit dashboard
 docker build -t meteo-ml . && docker run -p 8000:8000 -v meteo-data:/app/data meteo-ml
 
 # Benchmark and blend
