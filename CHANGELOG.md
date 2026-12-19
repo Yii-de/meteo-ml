@@ -10,6 +10,8 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Added
 
+- ERA5 checked against NOAA GHCN-Daily weather stations in Hanoi, Da Nang and Ho Chi Minh City, overall and by
+  season, with the blend's temperature leaderboard re-scored against the stations (`meteo.stations`) (#30).
 - Rain reliability diagnostics for the blend (Murphy Brier decomposition per source, `meteo.analysis`) and optional
   rain calibration (isotonic / Platt on the tail of each training window) and rain features (`wet5`, `season`),
   off by default because they did not lower the Brier score (#32, experiment #54).
