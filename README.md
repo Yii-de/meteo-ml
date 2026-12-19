@@ -68,8 +68,14 @@ Skill is measured against the raw mean of the NWP models on the same days (posit
 | Chronos-Bolt (zero-shot) | −1.07 to +0.35 | −0.67 to +0.31 |
 
 The blend ranks first in all 20 city × lead cells, and its 80% interval holds 77–83% of days. Results are
-preliminary: archived forecasts by lead time start in 2021–2025, so the multi-model Design period is short until the
-holdout decision in [#29](https://github.com/Yii-de/meteo-ml/issues/29).
+preliminary: archived forecasts by lead time start in 2021–2025, so the multi-model Design period is short; it
+extends to the end of 2025 after the one-time ERA5 holdout run (#12, decided in
+[#29](https://github.com/Yii-de/meteo-ml/issues/29)).
+
+TimesFM 2.5 (zero-shot, [#52](https://github.com/Yii-de/meteo-ml/issues/52)) averages −0.38 CRPS skill and −0.28
+Brier skill, close to Chronos-Bolt (−0.40 / −0.25): slightly better for temperature, not for rain. The blend's rain
+probability is already reliable (Murphy reliability 0.003, against 0.049 for the raw NWP mean), and isotonic or Platt
+calibration did not lower its Brier score ([#54](https://github.com/Yii-de/meteo-ml/issues/54)).
 
 **ERA5 vs GHCN-Daily station check (Design `2016-01-01`–`2024-12-31`, `TAVG`):** Hanoi Noi Bai (`VMM00048820`, n=3,274): MAE 1.17 °C,
 bias −0.83 °C, $r=0.98$; Da Nang (`VMM00048855`, n=3,275): MAE 0.92 °C, bias −0.64 °C, $r=0.96$; Ho Chi Minh City
