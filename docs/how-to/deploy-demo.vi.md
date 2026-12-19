@@ -14,9 +14,9 @@ do workflow `Deploy demo` (`.github/workflows/deploy-demo.yml`) triển khai.
 ## Cách hoạt động
 
 - **Hằng tuần (thứ Hai 02:00 UTC) và khi chạy tay**, workflow cập nhật cache
-  (`python -m meteo.data --all --update`, `python -m meteo.nwp_archive --all --refresh`), chạy lại kết quả giai đoạn
-  Design (`python -m meteo.pipeline --all`, `python -m meteo.blend --all`), lưu `data/` và `results/` vào cache của
-  GitHub Actions, rồi triển khai. Mỗi lần chạy lại mất khoảng một giờ.
+  (`python -m meteo.data --all --update`, `python -m meteo.nwp_archive --all --refresh`), chạy lại bảng xếp hạng
+  bộ trộn giai đoạn Design (`python -m meteo.blend --all`, kết quả duy nhất web app đọc; phần kiểm tra mô hình ERA5
+  chạy khi có yêu cầu), lưu `data/` và `results/` vào cache của GitHub Actions, rồi triển khai.
 - **Mỗi lần push lên `main`**, workflow triển khai code mới cùng kết quả của lần chạy lại gần nhất, chỉ mất vài phút.
   Nếu một lần merge làm đổi điểm số, số mới sẽ hiện sau lần chạy lại hằng tuần tiếp theo, hoặc ngay khi chạy tay.
 - `.github/scripts/stage_space.sh` dựng thư mục cho Space: bản build Docker của repo, chép thêm `data/` và `results/`
