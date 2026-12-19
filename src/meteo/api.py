@@ -43,7 +43,10 @@ from meteo.pipeline import BASELINES, RESULTS_DIR, load_config, run_all
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 HISTORY_DAYS = 14
 LEADERBOARD = "blend_leaderboard_design"
-FOUNDATION_NAMES = {"chronos": "Chronos-Bolt"}  # display names; other foundation models show their key
+FOUNDATION_NAMES = {
+    "chronos": "Chronos-Bolt",
+    "timesfm": "TimesFM 2.5",
+}  # display names; other foundation models show their key
 
 app = FastAPI(title="Meteo ML", docs_url="/api/docs", openapi_url="/api/openapi.json")
 

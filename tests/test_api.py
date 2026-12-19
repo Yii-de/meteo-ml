@@ -210,7 +210,8 @@ def test_pages_and_their_assets_are_served(client, path, script):
 
 
 def test_sources_list_every_registered_foundation_model(client, monkeypatch):
-    monkeypatch.setattr(foundation, "FOUNDATION_MODELS", {"chronos": "a", "timesfm": "b"})
+    monkeypatch.setattr(foundation, "FOUNDATION_MODELS", {"chronos": "a", "timesfm": "b", "moirai": "c"})
     sources = {s["key"]: s for s in api._sources()}
     assert sources["chronos"]["name"] == "Chronos-Bolt" and sources["chronos"]["kind"] == "foundation"
-    assert sources["timesfm"] == {"key": "timesfm", "name": "timesfm", "kind": "foundation"}
+    assert sources["timesfm"]["name"] == "TimesFM 2.5"
+    assert sources["moirai"] == {"key": "moirai", "name": "moirai", "kind": "foundation"}  # no display name yet
