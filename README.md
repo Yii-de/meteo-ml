@@ -37,10 +37,12 @@ forecast.
 ## Features
 
 - **Open forecast benchmark**: physics-based NWP (ECMWF IFS, GFS, ICON, JMA, UK Met Office, GEM), AI weather models
-  (ECMWF AIFS, GraphCast) and a zero-shot time-series foundation model (Chronos-Bolt), scored against ERA5 for leads
-  of 1–5 days.
+  (ECMWF AIFS, GraphCast) and zero-shot time-series foundation models (Chronos-Bolt, TimesFM 2.5), scored against ERA5
+  for leads of 1–5 days.
 - **Probabilistic blend**: rolling-window EMOS for temperature (a forecast distribution with a calibrated 80%
-  interval) and logistic regression for rain, judged against the raw mean of the NWP models.
+  interval) and logistic regression for rain, judged against the raw mean of the NWP models, with a Murphy
+  decomposition of the rain Brier score to check that the probability is reliable.
+- **Ground truth checked**: ERA5 is compared with NOAA GHCN-Daily weather stations in three cities.
 - **Machine-learning track** on ERA5 reanalysis: causal features, Ridge / logistic regression and LightGBM.
 - **No look-ahead by construction**: every feature and forecast source has a test that corrupts the future and checks
   that nothing changes.
@@ -91,7 +93,7 @@ pytest                                                 # offline tests, no netwo
 | `dev` | pytest, ruff, diff-cover | tests and linting |
 | `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
 | `docs` | MkDocs Material, mkdocstrings, i18n | the documentation site: `mkdocs serve` |
-| `foundation` | PyTorch, chronos-forecasting | the Chronos-Bolt source (CPU is enough) |
+| `foundation` | PyTorch, chronos-forecasting, timesfm | the Chronos-Bolt and TimesFM 2.5 sources (CPU is enough) |
 
 ## Usage
 
@@ -108,6 +110,7 @@ docker build -t meteo-ml . && docker run -p 8000:8000 -v meteo-data:/app/data me
 # Benchmark and blend
 python -m meteo.nwp_archive --all                       # archived NWP / AI forecasts by lead time
 python -m meteo.blend --all --foundation                # leaderboard -> results/blend_leaderboard_design.csv
+python -m meteo.stations --with-blend                   # ERA5 vs GHCN-Daily stations, re-scored leaderboard
 ```
 
 Every option is listed in the [command line reference](https://yii-de.github.io/meteo-ml/reference/cli/). Settings
@@ -124,7 +127,8 @@ that change results (cities, horizons, rain threshold, holdout, walk-forward win
 | Validation | `meteo.validation` | Walk-forward with embargo `gap >= horizon`; Design (`< 2025-01-01`) vs Holdout |
 | Evaluation | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill scores · Brier, PR-AUC, CSI · cost-loss economic value |
 | Live forecast | `meteo.forecast` | models retrained on all published ERA5 days; ERA5 lags ~5 days, so the latest days come from the Open-Meteo forecast API, corrected by their offset to ERA5 (#23) |
-| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt, EMOS blend, live blend of today's runs |
+| Benchmark and blend | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | archived forecasts by lead, zero-shot Chronos-Bolt and TimesFM 2.5, EMOS blend, live blend of today's runs |
+| Ground truth check | `meteo.stations` | ERA5 against NOAA GHCN-Daily stations (Noi Bai, Da Nang, Tan Son Hoa) |
 | Web app | `meteo.api`, `meteo.dashboard`, `web/` | FastAPI endpoints and the three result pages |
 
 Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology/) for the evaluation rules, and
@@ -134,7 +138,8 @@ Read the [methodology](https://yii-de.github.io/meteo-ml/explanation/methodology
 
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
-               nwp_archive · foundation · blend · api · dashboard
+               nwp_archive · foundation · blend · stations · api · dashboard
+scripts/       reproducible experiment and figure scripts (rain calibration, reliability diagram)
 web/           web app front end (HTML/CSS/JS, Plotly.js) served by meteo.api (FastAPI); Dockerfile to run it
 notebooks/     EDA and error analysis
 docs/          documentation site (MkDocs, English and Vietnamese): how-to guides, explanation, reference
@@ -169,7 +174,8 @@ other contributor listed on the [contributors page](https://github.com/Yii-de/me
 - [Open-Meteo](https://open-meteo.com/) for free weather, reanalysis and archived forecast APIs.
 - The Copernicus Climate Change Service and ECMWF for ERA5, and the weather services and research groups behind the
   NWP and AI models (ECMWF, NOAA, DWD, JMA, UK Met Office, Environment and Climate Change Canada, Google DeepMind).
-- Amazon Science for Chronos-Bolt, and Gneiting et al. (2005) for EMOS.
+- Amazon Science for Chronos-Bolt, Google Research for TimesFM, and Gneiting et al. (2005) for EMOS.
+- NOAA NCEI for the GHCN-Daily station observations.
 
 ## Citation
 

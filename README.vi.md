@@ -36,10 +36,12 @@ tiết và mô hình Machine Learning trên cùng các ngày, rồi trộn chún
 ## Tính năng
 
 - **Benchmark dự báo mở**: các mô hình NWP vật lý (ECMWF IFS, GFS, ICON, JMA, UK Met Office, GEM), mô hình AI thời
-  tiết (ECMWF AIFS, GraphCast) và một foundation model chuỗi thời gian chạy zero-shot (Chronos-Bolt), cùng được chấm
-  so với ERA5 cho lead 1–5 ngày.
+  tiết (ECMWF AIFS, GraphCast) và các foundation model chuỗi thời gian chạy zero-shot (Chronos-Bolt, TimesFM 2.5),
+  cùng được chấm so với ERA5 cho lead 1–5 ngày.
 - **Bộ trộn xác suất**: EMOS cửa sổ cuộn cho nhiệt độ (một phân phối dự báo với khoảng 80% đã hiệu chỉnh) và hồi quy
-  logistic cho mưa, được so với trung bình thô của các mô hình NWP.
+  logistic cho mưa, được so với trung bình thô của các mô hình NWP, kèm phân rã Murphy của Brier score để kiểm tra
+  xác suất mưa có đáng tin không.
+- **Kiểm chứng "sự thật"**: ERA5 được so với các trạm khí tượng NOAA GHCN-Daily ở ba thành phố.
 - **Nhánh Machine Learning** trên dữ liệu tái phân tích ERA5: feature causal, Ridge / hồi quy logistic và LightGBM.
 - **Không look-ahead ngay từ thiết kế**: mọi feature và nguồn dự báo đều có test phá tương lai và kiểm tra kết quả
   không đổi.
@@ -89,7 +91,7 @@ pytest                                                 # test offline, không g�
 | `dev` | pytest, ruff, diff-cover | test và lint |
 | `notebook` | Jupyter, matplotlib | `notebooks/eda.ipynb` |
 | `docs` | MkDocs Material, mkdocstrings, i18n | trang tài liệu: `mkdocs serve` |
-| `foundation` | PyTorch, chronos-forecasting | nguồn Chronos-Bolt (CPU là đủ) |
+| `foundation` | PyTorch, chronos-forecasting, timesfm | nguồn Chronos-Bolt và TimesFM 2.5 (CPU là đủ) |
 
 ## Sử dụng
 
@@ -106,6 +108,7 @@ docker build -t meteo-ml . && docker run -p 8000:8000 -v meteo-data:/app/data me
 # Benchmark và bộ trộn
 python -m meteo.nwp_archive --all                       # dự báo NWP / AI lưu trữ theo lead
 python -m meteo.blend --all --foundation                # bảng xếp hạng -> results/blend_leaderboard_design.csv
+python -m meteo.stations --with-blend                   # so ERA5 với trạm GHCN-Daily, chấm lại bảng xếp hạng
 ```
 
 Mọi tùy chọn có trong [tra cứu dòng lệnh](https://yii-de.github.io/meteo-ml/vi/reference/cli/). Các thiết lập ảnh
@@ -122,7 +125,8 @@ hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cử
 | Kiểm định | `meteo.validation` | walk-forward có khoảng đệm `gap >= horizon`; Design (`< 2025-01-01`) và Holdout |
 | Đánh giá | `meteo.metrics`, `meteo.decision` | MAE, RMSE, skill score · Brier, PR-AUC, CSI · giá trị kinh tế cost-loss |
 | Dự báo live | `meteo.forecast` | mô hình học lại trên mọi ngày ERA5 đã công bố; ERA5 trễ ~5 ngày nên các ngày gần nhất lấy từ Open-Meteo forecast API, đã trừ độ lệch so với ERA5 (#23) |
-| Benchmark và bộ trộn | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | dự báo lưu trữ theo lead, Chronos-Bolt zero-shot, bộ trộn EMOS, trộn trực tiếp lần chạy hôm nay |
+| Benchmark và bộ trộn | `meteo.nwp_archive`, `meteo.foundation`, `meteo.blend` | dự báo lưu trữ theo lead, Chronos-Bolt và TimesFM 2.5 zero-shot, bộ trộn EMOS, trộn trực tiếp lần chạy hôm nay |
+| Kiểm chứng "sự thật" | `meteo.stations` | so ERA5 với các trạm NOAA GHCN-Daily (Nội Bài, Đà Nẵng, Tân Sơn Hòa) |
 | Web app | `meteo.api`, `meteo.dashboard`, `web/` | các endpoint FastAPI và ba trang kết quả |
 
 Đọc [phương pháp](https://yii-de.github.io/meteo-ml/vi/explanation/methodology/) để biết luật đánh giá, và
@@ -132,7 +136,8 @@ hưởng tới kết quả (thành phố, horizon, ngưỡng mưa, Holdout, cử
 
 ```text
 src/meteo/     data · features · labels · models · validation · metrics · decision · pipeline · forecast · analysis ·
-               nwp_archive · foundation · blend · api · dashboard
+               nwp_archive · foundation · blend · stations · api · dashboard
+scripts/       script thí nghiệm và vẽ hình có thể chạy lại (hiệu chỉnh mưa, reliability diagram)
 web/           giao diện web app (HTML/CSS/JS, Plotly.js) do meteo.api (FastAPI) phục vụ; Dockerfile để chạy
 notebooks/     EDA và phân tích lỗi
 docs/          trang tài liệu (MkDocs, tiếng Anh và tiếng Việt): hướng dẫn, giải thích, tra cứu
@@ -168,7 +173,8 @@ meteo-ml do một nhóm 5 sinh viên xây dựng: [@the-daonm](https://github.co
 - [Open-Meteo](https://open-meteo.com/) vì các API thời tiết, tái phân tích và dự báo lưu trữ miễn phí.
 - Copernicus Climate Change Service và ECMWF vì ERA5, cùng các cơ quan khí tượng và nhóm nghiên cứu đứng sau các mô
   hình NWP và AI (ECMWF, NOAA, DWD, JMA, UK Met Office, Environment and Climate Change Canada, Google DeepMind).
-- Amazon Science vì Chronos-Bolt, và Gneiting và cộng sự (2005) vì EMOS.
+- Amazon Science vì Chronos-Bolt, Google Research vì TimesFM, và Gneiting và cộng sự (2005) vì EMOS.
+- NOAA NCEI vì dữ liệu quan trắc trạm GHCN-Daily.
 
 ## Trích dẫn
 
