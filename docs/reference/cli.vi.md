@@ -52,3 +52,12 @@ Chạy walk-forward mọi mô hình trên giai đoạn Design; in bảng tổng 
 | `--train-min DAYS`, `--window DAYS` | ghi đè `blend.train_min` và `blend.window` trong `config.yaml` |
 | `--rain-calibration {isotonic,platt}`, `--rain-feature {wet5,season}` | hiệu chỉnh xác suất mưa trên phần đuôi của mỗi cửa sổ train, thêm feature mưa (lặp lại được); mặc định tắt (#54) |
 | `--include-holdout` | **chỉ dùng cho lần chạy Holdout duy nhất** |
+
+### `python -m meteo.stations`
+
+So sánh nhiệt độ trung bình ngày của ERA5 với các trạm NOAA GHCN-Daily ở Hà Nội (Nội Bài), Đà Nẵng và TP.HCM
+(Tân Sơn Hòa) trên giai đoạn Design, tính chung và theo mùa. File trạm được cache ở `data/ghcn_{station}.parquet`.
+
+| Tùy chọn | Ý nghĩa |
+|---|---|
+| `--with-blend` | chấm lại bảng xếp hạng nhiệt độ `h = 1` với trạm làm giá trị thật và so sánh thứ hạng |
