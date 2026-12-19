@@ -522,3 +522,25 @@ def test_the_calibration_share_reaches_the_fold_fit(setup):
     a = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, **kwargs)
     b = bl.walk_forward_blend(table, weather, ["good", "noisy"], 1, rain_calibration_share=0.5, **kwargs)
     assert not np.allclose(a["blend_rain"], b["blend_rain"])
+
+
+def test_rain_calibration_leaves_an_embargo_of_gap_days_before_its_tail():
+    x, wet = _drifting_rain(n=400)
+    n_tail, gap = int(400 * bl.CALIBRATION_SHARE), 3
+    embargo = slice(400 - n_tail - gap, 400 - n_tail)  # the `gap` days just before the calibration tail
+    flipped = wet.copy()
+    flipped[embargo] = 1 - flipped[embargo]
+
+    def proba(labels, gap):
+        model = bl.RainModel(x, labels, "platt", gap=gap)
+        assert model.method == "platt"
+        return model.predict(x)
+
+    np.testing.assert_allclose(proba(wet, gap), proba(flipped, gap))  # embargoed labels reach neither fit
+    assert not np.allclose(proba(wet, 0), proba(flipped, 0))  # without the embargo they are in the logit's days
+
+
+def test_rain_model_falls_back_when_the_embargo_leaves_too_few_days():
+    x, wet = _drifting_rain(n=180)
+    assert bl.RainModel(x, wet, "isotonic", gap=135).method is None  # 180 - 45 - 135: no day left to fit
+    np.testing.assert_allclose(bl.RainModel(x, wet, "isotonic", gap=135).predict(x), bl.RainModel(x, wet).predict(x))

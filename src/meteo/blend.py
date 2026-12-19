@@ -40,7 +40,7 @@ from scipy.stats import norm
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 
-from meteo.validation import walk_forward_splits
+from meteo.validation import train_tail_split, walk_forward_splits
 
 BASELINES: tuple[str, ...] = ("persistence", "climatology")
 MIN_MODEL_COVERAGE = 0.5  # a model enters a fold's blend only if it forecast at least this share of training days
@@ -202,10 +202,11 @@ def _features(
 class RainModel:
     """Logistic regression for rain, optionally calibrated on the last days of its training window.
 
-    The days are in time order. With a `method` ("isotonic" or "platt") the logistic regression is fitted on the first
-    `1 - share` of them and the calibrator on the probabilities it gives for the last `share` (days it has not
-    seen): isotonic regression (monotone, clipped to the range seen) or Platt scaling (a logistic curve on the
-    log-odds).
+    The days are in time order. With a `method` ("isotonic" or "platt") the calibrator is fitted on the last `share`
+    of them and the logistic regression on the days before, minus an embargo of `gap` days (the lead time: a
+    calibration row reads the persistence of the day `gap` earlier), through the shared `train_tail_split`. The
+    calibrator learns from probabilities the logistic regression gives for days it has not seen: isotonic regression
+    (monotone, clipped to the range seen) or Platt scaling (a logistic curve on the log-odds).
     Both see only days of the training window, which `walk_forward_blend` ends `horizon` days before the first
     test day, so no test-day label reaches the calibrator.
 
@@ -221,6 +222,7 @@ class RainModel:
         method: str | None = None,
         share: float = CALIBRATION_SHARE,
         min_days: int = MIN_CALIBRATION_DAYS,
+        gap: int = 0,
     ):
         if method is not None and method not in RAIN_CALIBRATIONS:
             raise ValueError(f"Unknown rain calibration {method!r}; expected one of {RAIN_CALIBRATIONS} or None.")
@@ -230,9 +232,13 @@ class RainModel:
         self.fitted = len(set(wet)) == 2
         if not self.fitted:
             return
-        n_tail = int(round(len(wet) * share))
-        head, tail = slice(0, len(wet) - n_tail), slice(len(wet) - n_tail, None)
-        if method is None or n_tail < min_days or len(set(wet[head])) < 2 or len(set(wet[tail])) < 2:
+        head = tail = None
+        if method is not None and int(len(wet) * share) >= min_days:
+            try:
+                head, tail = train_tail_split(np.arange(len(wet)), val_frac=share, gap=gap)
+            except ValueError:  # too few days left to fit the logistic regression before the embargo
+                head = tail = None
+        if head is None or len(set(wet[head])) < 2 or len(set(wet[tail])) < 2:
             self._logit.fit(x, wet)
             return
         self._logit.fit(x[head], wet[head])
@@ -297,12 +303,14 @@ def fit_blend(
     rain_calibration: str | None = None,
     rain_features: Sequence[str] = (),
     rain_calibration_share: float = CALIBRATION_SHARE,
+    gap: int = 0,
 ) -> BlendFit | None:
     """Fit the blend on `train` rows (a `source_table` slice); None when no model covers enough of them.
 
     Climatology uses ERA5 days strictly before `climatology_before`; models forecasting less than
     `MIN_MODEL_COVERAGE` of the training days are left out. `rain_calibration` and `rain_features` are passed to
-    `RainModel` and `_features` (see `walk_forward_blend`).
+    `RainModel` and `_features` (see `walk_forward_blend`); `gap` (the lead time) is the embargo before the
+    calibration tail.
     """
     clim = Climatology.fit(weather, climatology_before, threshold)
     used = [m for m in models if train[f"{m}_temp"].notna().mean() >= MIN_MODEL_COVERAGE]
@@ -314,7 +322,7 @@ def fit_blend(
     xt, st, xr = _features(train, used, clim, threshold, rain_features)
     emos = Emos.fit(xt, st, train["obs_temp"].to_numpy())
     wet = (train["obs_precip"] > threshold).astype(int).to_numpy()
-    rain = RainModel(xr, wet, rain_calibration, rain_calibration_share)
+    rain = RainModel(xr, wet, rain_calibration, rain_calibration_share, gap=gap)
     return BlendFit(used, clim, emos, rain, threshold, tuple(rain_features))
 
 
@@ -383,6 +391,7 @@ def walk_forward_blend(
             rain_calibration=rain_calibration,
             rain_features=rain_features,
             rain_calibration_share=rain_calibration_share,
+            gap=horizon,
         )
         if fit is None:
             continue
