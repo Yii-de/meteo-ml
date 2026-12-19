@@ -10,6 +10,9 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Added
 
+- TimesFM 2.5 (`google/timesfm-2.5-200m-pytorch`) as a second zero-shot foundation model next to Chronos-Bolt;
+  `meteo.blend --foundation` now blends every registered foundation model and `--foundation-model NAME` picks
+  them one by one (#31, experiment #52).
 - Open forecast benchmark and blend: archived NWP and AI-model forecasts by lead time (`meteo.nwp_archive`), zero-shot
   Chronos-Bolt (`meteo.foundation`, optional extra `[foundation]`) and a rolling-window EMOS blend with calibrated
   spread and a logistic rain blend, scored against the raw NWP mean (`meteo.blend`, leaderboard CLI) (#40,
