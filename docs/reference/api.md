@@ -20,8 +20,12 @@ Generated from the docstrings of the package `meteo`.
 
 ::: meteo.forecast
 
+::: meteo.analysis
+
 ::: meteo.nwp_archive
 
 ::: meteo.foundation
 
 ::: meteo.blend
+
+::: meteo.stations
