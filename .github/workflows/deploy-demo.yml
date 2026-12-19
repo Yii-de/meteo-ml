@@ -1,7 +1,7 @@
 name: Deploy demo
 
 # Publish the web app as the public demo on Hugging Face Spaces (#34, docs/how-to/deploy-demo.md).
-# - Weekly and on manual dispatch: refresh the data caches, rebuild the Design-period results, then deploy.
+# - Weekly and on manual dispatch: refresh the data caches, rebuild the blend leaderboard, then deploy.
 # - On push to main: redeploy the code with the results of the last rebuild (cached), so a merge ships in minutes.
 # The job is skipped until a maintainer sets the repository variable HF_SPACE (e.g. "org/meteo-ml") and the secret
 # HF_TOKEN (a Hugging Face token with write access to that Space).
@@ -75,8 +75,7 @@ jobs:
         run: |
           python -m meteo.data --all --update
           python -m meteo.nwp_archive --all --refresh
-          python -m meteo.pipeline --all
-          python -m meteo.blend --all
+          python -m meteo.blend --all  # the web app reads only this leaderboard; ERA5 checks run on request
       - name: Save the data caches
         if: steps.plan.outputs.rebuild == 'true'
         uses: actions/cache/save@v6

@@ -15,8 +15,8 @@ deployed by the `Deploy demo` workflow (`.github/workflows/deploy-demo.yml`).
 
 - **Weekly (Monday 02:00 UTC) and on manual dispatch**, the workflow refreshes the caches
   (`python -m meteo.data --all --update`, `python -m meteo.nwp_archive --all --refresh`), rebuilds the
-  Design-period results (`python -m meteo.pipeline --all`, `python -m meteo.blend --all`), caches `data/` and
-  `results/` in GitHub Actions, then deploys. A rebuild takes about an hour.
+  Design-period blend leaderboard (`python -m meteo.blend --all`, the only result the web app reads; the ERA5 model
+  check runs on request), caches `data/` and `results/` in GitHub Actions, then deploys.
 - **On every push to `main`**, it deploys the new code with the results of the last rebuild, in a few minutes. A merge
   that changes the scores shows its new numbers after the next weekly rebuild, or right away with a manual run.
 - `.github/scripts/stage_space.sh` builds the Space folder: the repository's Docker build, with `data/` and `results/`
