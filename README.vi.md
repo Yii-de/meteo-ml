@@ -66,8 +66,13 @@ Skill được đo so với trung bình thô của các mô hình NWP trên cùn
 | Chronos-Bolt (zero-shot) | −1,07 đến +0,35 | −0,67 đến +0,31 |
 
 Bộ trộn đứng đầu cả 20 ô thành phố × lead, và khoảng 80% của nó chứa 77–83% số ngày. Kết quả còn sơ bộ: dự báo lưu
-trữ theo lead chỉ có từ 2021–2025, nên giai đoạn Design có nhiều mô hình còn ngắn cho tới khi có quyết định ở
-[#29](https://github.com/Yii-de/meteo-ml/issues/29).
+trữ theo lead chỉ có từ 2021–2025, nên giai đoạn Design có nhiều mô hình còn ngắn; nó kéo dài tới hết 2025 sau lần
+chạy Holdout ERA5 duy nhất (#12, theo quyết định ở [#29](https://github.com/Yii-de/meteo-ml/issues/29)).
+
+TimesFM 2.5 (zero-shot, [#52](https://github.com/Yii-de/meteo-ml/issues/52)) có CRPS skill trung bình −0,38 và Brier
+skill −0,28, gần với Chronos-Bolt (−0,40 / −0,25): nhỉnh hơn một chút ở nhiệt độ, không hơn ở mưa. Xác suất mưa của
+bộ trộn đã đáng tin (reliability Murphy 0,003, so với 0,049 của trung bình NWP thô), và hiệu chỉnh isotonic hay Platt
+không làm Brier thấp hơn ([#54](https://github.com/Yii-de/meteo-ml/issues/54)).
 
 **Kiểm chứng ERA5 bằng trạm GHCN-Daily (Design `2016-01-01`–`2024-12-31`, `TAVG`):** Hà Nội Nội Bài (`VMM00048820`, n=3.274): MAE
 1,17 °C, bias −0,83 °C, $r=0{,}98$; Đà Nẵng (`VMM00048855`, n=3.275): MAE 0,92 °C, bias −0,64 °C, $r=0{,}96$; TP.HCM Tân
