@@ -139,7 +139,19 @@ Hanoi `h = 1` temperature forecasts on the same 1,084 Design days (`< 2025-01-01
 `crps_skill` against `nwp_mean`, `blend` still beats `nwp_mean` (`crps_skill = +0.028`, CRPS 0.911 vs
 0.937 °C) and both baselines (`persistence` −0.813 / 1.698 °C, `climatology` −1.460 / 2.304 °C), but
 moves from rank #1 (`crps_skill = +0.513` against ERA5) to rank #3 behind `graphcast` (#1,
-`crps_skill = +0.155`) and `icon` (#2, `+0.052`) because `blend` and `ecmwf_ifs` (#7, −0.229) are
-calibrated to ERA5's cooler grid mean.
+`crps_skill = +0.155`) and `icon` (#2, `+0.052`): the blend is fitted to ERA5's cooler grid mean, and `ecmwf_ifs`
+(#7, −0.229) comes from the same IFS system that produces ERA5, so both inherit its cool bias.
+
+The same re-scoring (`python -m meteo.stations --with-blend`, `h = 1`, about 1,085 common days per city) gives:
+
+| City | `blend` against ERA5 | `blend` against the station | Best source against the station |
+|---|---|---|---|
+| Hanoi | #1, +0.513 | #3, +0.028 | `graphcast`, +0.155 |
+| Da Nang | #1, +0.543 | #1, +0.403 | `blend` |
+| Ho Chi Minh City | #1, +0.679 | #7, −0.342 | `ukmo`, +0.168 (#11 against ERA5) |
+
+In Ho Chi Minh City the blend loses to the raw NWP mean once the truth is the station: ERA5's −1.13 °C bias there is
+the largest of the three cities, and a blend trained on ERA5 learns it. Blend scores are therefore skill at
+forecasting ERA5; a station-trained blend would be needed to claim skill at the station.
 
 See [Add a forecast source](../how-to/add-forecast-source.md) to put a model on the leaderboard.
