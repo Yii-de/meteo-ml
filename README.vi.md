@@ -153,10 +153,10 @@ config.yaml    thành phố, horizon, ngưỡng mưa, Holdout, cửa sổ walk-f
 
 ## Lộ trình
 
-Kế hoạch và các việc đang mở được theo dõi ở [#39](https://github.com/Yii-de/meteo-ml/issues/39): quyết định Holdout
-của bộ trộn (#29), kiểm chứng ERA5 bằng trạm (#30), foundation model thứ hai (#31), hiệu chỉnh xác suất mưa (#32),
-trang bảng xếp hạng (#33), demo công khai (#34) và bản release `v1.0.0` (#36). Các thay đổi được ghi trong
-[CHANGELOG.md](CHANGELOG.md).
+Kế hoạch được theo dõi ở [#39](https://github.com/Yii-de/meteo-ml/issues/39). Đã xong: quyết định Holdout của bộ trộn
+(#29), kiểm chứng ERA5 bằng trạm (#30), foundation model thứ hai (#31), hiệu chỉnh xác suất mưa (#32), trang bảng
+xếp hạng (#33) và workflow demo công khai (#34). Còn phải làm: lần chạy Holdout duy nhất (#12) và bản release `v1.0.0`
+(#36). Các thay đổi được ghi trong [CHANGELOG.md](CHANGELOG.md).
 
 ## Đóng góp
 

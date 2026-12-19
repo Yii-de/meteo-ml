@@ -156,9 +156,10 @@ config.yaml    cities, horizons, rain threshold, holdout, walk-forward windows
 
 ## Roadmap
 
-The plan and its open tasks are tracked in [#39](https://github.com/Yii-de/meteo-ml/issues/39): the blend holdout
-decision (#29), station checks of ERA5 (#30), a second foundation model (#31), rain calibration (#32), a leaderboard
-page (#33), a public demo (#34) and the `v1.0.0` release (#36). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+The plan is tracked in [#39](https://github.com/Yii-de/meteo-ml/issues/39). Done: the blend holdout decision (#29),
+station checks of ERA5 (#30), a second foundation model (#31), rain calibration (#32), the leaderboard page (#33) and
+the public demo workflow (#34). Still to do: the one-time holdout run (#12) and the `v1.0.0` release (#36). Changes
+are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
