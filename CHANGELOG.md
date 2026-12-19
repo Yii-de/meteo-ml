@@ -10,6 +10,9 @@ The first tagged release, `v1.0.0`, is cut after the one-time holdout run (#12).
 
 ### Added
 
+- Rain reliability diagnostics for the blend (Murphy Brier decomposition per source, `meteo.analysis`) and optional
+  rain calibration (isotonic / Platt on the tail of each training window) and rain features (`wet5`, `season`),
+  off by default because they did not lower the Brier score (#32, experiment #54).
 - TimesFM 2.5 (`google/timesfm-2.5-200m-pytorch`) as a second zero-shot foundation model next to Chronos-Bolt;
   `meteo.blend --foundation` now blends every registered foundation model and `--foundation-model NAME` picks
   them one by one (#31, experiment #52).
