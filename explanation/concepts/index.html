@@ -1,0 +1,1626 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Causal weather forecasting and an open benchmark of NWP, AI and ML forecasts for Vietnam">
+      
+      
+      
+        <link rel="canonical" href="https://yii-de.github.io/meteo-ml/explanation/concepts/">
+      
+      
+        <link rel="prev" href="../methodology/">
+      
+      
+        <link rel="next" href="../../reference/cli/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../vi/explanation/concepts/" hreflang="vi">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Concepts for newcomers - meteo-ml</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#concepts-for-newcomers" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="meteo-ml" class="md-header__button md-logo" aria-label="meteo-ml" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            meteo-ml
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Concepts for newcomers
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../vi/explanation/concepts/" hreflang="vi" class="md-select__link">
+              Tiếng Việt
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Yii-de/meteo-ml" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Yii-de/meteo-ml
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../how-to/add-forecast-source/" class="md-tabs__link">
+          
+  
+  
+  How-to guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../methodology/" class="md-tabs__link">
+          
+  
+  
+  Explanation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/cli/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="meteo-ml" class="md-nav__button md-logo" aria-label="meteo-ml" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    meteo-ml
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Yii-de/meteo-ml" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Yii-de/meteo-ml
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/add-forecast-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a forecast source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/contribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribute
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/deploy-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy the public demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Explanation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Explanation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../methodology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Methodology
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts for newcomers
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts for newcomers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-what-question-does-the-project-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. What question does the project answer?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-why-not-split-train-and-test-at-random" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Why not split train and test at random?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-lead-time-and-the-issue-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Lead time and the issue day
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-design-and-holdout-one-real-exam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Design and holdout: one real exam
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-persistence-and-climatology-the-minimum-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Persistence and Climatology: the minimum bar
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-nwp-ai-weather-models-and-foundation-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. NWP, AI weather models and foundation models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-truth-used-for-scoring-era5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. The truth used for scoring: ERA5
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-nwp_mean-the-blends-main-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. nwp_mean: the blend's main reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-how-the-blend-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. How the blend works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-scoring-probabilistic-forecasts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Scoring probabilistic forecasts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-scoring-rain-forecasts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Scoring rain forecasts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-reading-the-leaderboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Reading the leaderboard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-glossary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Glossary
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CONTRACTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Module contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Licences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-what-question-does-the-project-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. What question does the project answer?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-why-not-split-train-and-test-at-random" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Why not split train and test at random?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-lead-time-and-the-issue-day" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Lead time and the issue day
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-design-and-holdout-one-real-exam" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Design and holdout: one real exam
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-persistence-and-climatology-the-minimum-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Persistence and Climatology: the minimum bar
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-nwp-ai-weather-models-and-foundation-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. NWP, AI weather models and foundation models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-the-truth-used-for-scoring-era5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. The truth used for scoring: ERA5
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-nwp_mean-the-blends-main-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. nwp_mean: the blend's main reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-how-the-blend-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. How the blend works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-scoring-probabilistic-forecasts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Scoring probabilistic forecasts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-scoring-rain-forecasts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Scoring rain forecasts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-reading-the-leaderboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Reading the leaderboard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-glossary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Glossary
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Yii-de/meteo-ml/edit/main/docs/explanation/concepts.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="concepts-for-newcomers">Concepts for newcomers<a class="headerlink" href="#concepts-for-newcomers" title="Permanent link">&para;</a></h1>
+<p>This page explains, in plain words, the weather and machine-learning ideas used in the repository. You do not need
+to know weather forecasting beforehand; each section gives an example and names the module involved.</p>
+<h2 id="0-what-question-does-the-project-answer">0. What question does the project answer?<a class="headerlink" href="#0-what-question-does-the-project-answer" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Which weather forecast can you trust in Vietnam, and how much better is a blend of them?</strong></p>
+</blockquote>
+<p>For four cities (Hanoi, Da Nang, Ho Chi Minh City, Da Lat), the project forecasts every day for 1 to 5 days ahead:</p>
+<ul>
+<li>the <strong>daily mean temperature</strong> (°C), as a distribution (a central value and an interval);</li>
+<li>the <strong>probability of rain</strong> (daily precipitation &gt; 1 mm).</li>
+</ul>
+<p>It has two tracks:</p>
+<table>
+<thead>
+<tr>
+<th>Track</th>
+<th>Idea</th>
+<th>Modules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ML on ERA5</td>
+<td>learn from the observed weather history (LightGBM, Ridge / logistic regression)</td>
+<td><code>features</code>, <code>models</code>, <code>validation</code>, <code>pipeline</code></td>
+</tr>
+<tr>
+<td>Benchmark and blend</td>
+<td>score existing forecast models from around the world, then blend them</td>
+<td><code>nwp_archive</code>, <code>foundation</code>, <code>blend</code></td>
+</tr>
+</tbody>
+</table>
+<p>The second track is the main direction now (roadmap #39): a small ML model trained on one place's history rarely
+beats global physics models run on supercomputers, but blending and correcting them for each place does work, and is
+useful.</p>
+<h2 id="1-why-not-split-train-and-test-at-random">1. Why not split train and test at random?<a class="headerlink" href="#1-why-not-split-train-and-test-at-random" title="Permanent link">&para;</a></h2>
+<p>Weather data is a <strong>time series</strong>: today depends strongly on yesterday. A random split lets the model learn from
+tomorrow to predict today. Scores look great but mean nothing in practice. This mistake is <strong>look-ahead bias</strong>.</p>
+<p>The project uses <strong>walk-forward validation</strong> instead: train on the past, test on the period right after, move
+forward and repeat. An <strong>embargo <code>gap &gt;= horizon</code></strong> between train and test keeps their labels from overlapping.</p>
+<h2 id="2-lead-time-and-the-issue-day">2. Lead time and the issue day<a class="headerlink" href="#2-lead-time-and-the-issue-day" title="Permanent link">&para;</a></h2>
+<p>A forecast for <strong>target day D</strong> made <strong>N days ahead</strong> (lead N) is issued at the end of day <strong>D − N</strong>. It may only use
+what was known then.</p>
+<p>Example: a forecast for Friday at lead 3 is issued on Tuesday evening. It cannot know Wednesday's temperature.</p>
+<p>Every feature and every forecast source has a <strong>tamper test</strong>: overwrite all data from some day on with absurd
+values, run again, and check that the forecasts issued before that day <strong>do not change</strong>. If they change, the code
+reads the future. See <code>test_features_do_not_use_future_data</code> and <code>test_forecasts_do_not_use_data_after_the_issue_day</code>.</p>
+<h2 id="3-design-and-holdout-one-real-exam">3. Design and holdout: one real exam<a class="headerlink" href="#3-design-and-holdout-one-real-exam" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Period</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Design</strong></td>
+<td>every choice: features, models, thresholds, training window, blending method</td>
+</tr>
+<tr>
+<td><strong>Holdout</strong></td>
+<td>scored <strong>once</strong>, on a frozen configuration, after all 5 members agree</td>
+</tr>
+</tbody>
+</table>
+<p>Like studying with practice papers (Design) before the exam (Holdout): if you look at the exam and then change your
+answers, the grade means nothing. Each experiment records <strong>how many configurations were tried</strong>, failures included.</p>
+<ul>
+<li>ERA5 track: the holdout starts at <code>holdout_start = 2025-01-01</code> (#12).</li>
+<li>Blend track: archived forecasts of many models only start in 2024, so the team is deciding on a separate blend
+  holdout from 2026-01-01, applied only <strong>after</strong> the ERA5 holdout has been run (#29).</li>
+</ul>
+<h2 id="4-persistence-and-climatology-the-minimum-bar">4. Persistence and Climatology: the minimum bar<a class="headerlink" href="#4-persistence-and-climatology-the-minimum-bar" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Persistence</strong>: "tomorrow is like today". Simple, but hard to beat at lead 1 for temperature.</li>
+<li><strong>Climatology</strong>: "what this day of the year usually looks like" (a smooth seasonal curve, fitted only on data
+  before the issue day). A model that only knows "summer is hot, winter is cold" will not beat it.</li>
+<li><strong>Skill score &gt; 0</strong> means beating that bar. Every result is reported against <strong>both</strong>.</li>
+</ul>
+<h2 id="5-nwp-ai-weather-models-and-foundation-models">5. NWP, AI weather models and foundation models<a class="headerlink" href="#5-nwp-ai-weather-models-and-foundation-models" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Examples</th>
+<th>How it works</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Physics-based NWP</strong> (numerical weather prediction)</td>
+<td>ECMWF IFS (Europe), GFS (US), ICON (Germany), JMA (Japan), UKMO (UK), GEM (Canada)</td>
+<td>solves the physical equations of the atmosphere on a global grid on supercomputers</td>
+</tr>
+<tr>
+<td><strong>AI weather models</strong></td>
+<td>ECMWF AIFS, GraphCast</td>
+<td>neural networks trained on decades of reanalysis; much faster to run than NWP</td>
+</tr>
+<tr>
+<td><strong>Time-series foundation models</strong></td>
+<td>Chronos-Bolt, TimesFM 2.5</td>
+<td>trained on thousands of arbitrary series; forecasts "zero-shot" from one place's history alone</td>
+</tr>
+</tbody>
+</table>
+<p>The project <strong>does not run</strong> NWP or AI weather models. It reads their archived forecasts, per lead, from Open-Meteo
+(<code>meteo.nwp_archive</code>), so no GPU is needed. Chronos-Bolt and TimesFM 2.5 run here on a CPU (<code>meteo.foundation</code>).</p>
+<p>So far: the foundation models only see one place's history and are worse than the NWP models almost everywhere
+(experiment <a href="https://github.com/Yii-de/meteo-ml/issues/52">#52</a>). For temperature they only help in Ho Chi Minh City,
+where temperature varies little; TimesFM 2.5 is slightly better than Chronos-Bolt for temperature, not for rain.</p>
+<h2 id="6-the-truth-used-for-scoring-era5">6. The truth used for scoring: ERA5<a class="headerlink" href="#6-the-truth-used-for-scoring-era5" title="Permanent link">&para;</a></h2>
+<p><strong>ERA5</strong> is a <strong>reanalysis</strong> by Copernicus / ECMWF: it combines every available observation with a physics model to
+rebuild past weather on a regular grid (about 9–25 km), with no missing days. The project pins the <code>era5_seamless</code>
+source so the series never switches source.</p>
+<p>Limit: ERA5 is smooth and can differ from a weather station at one point. Issue #30 checks ERA5 against NOAA GHCN
+stations (Noi Bai, Tan Son Hoa, Da Nang).</p>
+<h2 id="7-nwp_mean-the-blends-main-reference">7. <code>nwp_mean</code>: the blend's main reference<a class="headerlink" href="#7-nwp_mean-the-blends-main-reference" title="Permanent link">&para;</a></h2>
+<p><code>nwp_mean</code> is the <strong>equal-weight mean of the NWP and AI models</strong> forecasting that day. Anyone gets roughly this for
+free (weather apps do much the same). So the right question for the blend is not "does it beat Persistence?" (easy)
+but <strong>"is it better than <code>nwp_mean</code>?"</strong></p>
+<p>A comparison is only fair <strong>on the same days</strong>: a model with 135 days of data can look very good just because those
+135 days were easy. Skill against <code>nwp_mean</code> is therefore always computed on exactly the days the source has a
+forecast.</p>
+<h2 id="8-how-the-blend-works">8. How the blend works<a class="headerlink" href="#8-how-the-blend-works" title="Permanent link">&para;</a></h2>
+<p><strong>Step 1: bias correction.</strong> Each model is systematically off at each place. In Hanoi, for example, GFS runs about
+1 °C warmer than ERA5. Subtracting the recent mean error already helps a lot. Meteorologists call this <strong>MOS</strong>
+(model output statistics).</p>
+<p><strong>Step 2: a weighted mix that gives a distribution (EMOS).</strong> EMOS (ensemble model output statistics, Gneiting et al.,
+2005) forecasts temperature as a <strong>Gaussian</strong>:</p>
+<ul>
+<li>its <strong>centre</strong> μ is a linear mix of the models, Persistence and Climatology. Models that tend to be right at that
+  place get more weight;</li>
+<li>its <strong>width</strong> σ grows when the models <strong>disagree</strong>: the more they argue, the less certain the forecast.</li>
+</ul>
+<p>The parameters minimise the <strong>CRPS</strong> (section 9) on the <strong>last 180 days</strong> (a rolling window): model biases change with
+the season, so recent data is more relevant. The blend is refit every 30 days.</p>
+<p><strong>Step 3: calibrating the width.</strong> Fitted on its own training days, EMOS sees smaller errors than it will make on new
+days, so its interval is too narrow (the 80% interval held only about 70% of days). The blend measures how much
+larger its <strong>earlier</strong> errors were than σ (using only days already observed at the issue day) and stretches σ by that
+factor (<code>spread_factor</code>). After this step the 80% interval holds 77–83% of days in all 4 cities and 5 leads.</p>
+<p><strong>Rain:</strong> logistic regression on the models' rain amounts, the <strong>share of models forecasting rain</strong>, Persistence and
+the seasonal rain frequency. The output is a rain probability.</p>
+<h2 id="9-scoring-probabilistic-forecasts">9. Scoring probabilistic forecasts<a class="headerlink" href="#9-scoring-probabilistic-forecasts" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>CRPS</strong> (continuous ranked probability score): the error of the <strong>whole distribution</strong> against the truth, in °C.
+  For a single-valued forecast, CRPS equals the absolute error (MAE). A good distribution is both <strong>in the right
+  place</strong> and <strong>only as wide as needed</strong>: too wide is useless, too narrow is often wrong.</li>
+<li><strong><code>crps_skill</code></strong> = 1 − CRPS / CRPS(<code>nwp_mean</code>). +0.30 means 30% less error than <code>nwp_mean</code>.</li>
+<li><strong><code>cover80</code></strong>: the share of days whose true temperature falls inside the blend's <strong>80% interval</strong>. A calibrated
+  forecast has <code>cover80</code> ≈ 0.80; lower is overconfident, higher is too cautious.</li>
+</ul>
+<h2 id="10-scoring-rain-forecasts">10. Scoring rain forecasts<a class="headerlink" href="#10-scoring-rain-forecasts" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Brier score</strong>: the mean of (forecast probability − 0 or 1)². Lower is better. Forecasting 70% and getting rain
+  costs (1 − 0.7)² = 0.09.</li>
+<li><strong><code>bss</code></strong> (Brier skill score) = 1 − Brier / Brier(<code>nwp_mean</code>); <strong><code>bss_vs_clim</code></strong> is the same against Climatology.</li>
+<li><strong>CSI</strong> (critical success index) = <span class="arithmatex">\(\frac{TP}{TP + FP + FN}\)</span>: the meteorological standard when rain is rare, because
+  it ignores the easy dry days forecast correctly (TN).</li>
+<li><strong>Cost-loss economic value</strong>: how much a user saves by deciding with the model's rain probability (for example,
+  whether to cover goods) instead of with climatology alone.</li>
+</ul>
+<h2 id="11-reading-the-leaderboard">11. Reading the leaderboard<a class="headerlink" href="#11-reading-the-leaderboard" title="Permanent link">&para;</a></h2>
+<p><code>python -m meteo.blend --all</code> writes <code>results/blend_leaderboard_design.csv</code>: one row per (city, lead, source).</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rank</code></td>
+<td>rank by <code>crps_skill</code> within the same city and lead (1 = best)</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>number of days scored; a small <code>n</code> means a weaker conclusion</td>
+</tr>
+<tr>
+<td><code>crps_skill</code>, <code>bss</code></td>
+<td>skill against <code>nwp_mean</code> on the same days (positive is better)</td>
+</tr>
+<tr>
+<td><code>mae</code>, <code>rmse</code>, <code>bias</code></td>
+<td>temperature error (°C); <code>bias</code> &gt; 0 means forecasting warmer than reality</td>
+</tr>
+<tr>
+<td><code>crps</code>, <code>cover80</code>, <code>brier</code>, <code>bss_vs_clim</code></td>
+<td>see sections 9 and 10</td>
+</tr>
+</tbody>
+</table>
+<p>The latest results are in the <a href="https://github.com/Yii-de/meteo-ml/blob/main/README.md">README</a> and PR #40.</p>
+<h2 id="12-glossary">12. Glossary<a class="headerlink" href="#12-glossary" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lead time</td>
+<td>how many days ahead the forecast is made</td>
+</tr>
+<tr>
+<td>Look-ahead bias</td>
+<td>accidentally using future information in training or evaluation</td>
+</tr>
+<tr>
+<td>Walk-forward</td>
+<td>train on the past, test on the next period, move forward in time</td>
+</tr>
+<tr>
+<td>Reanalysis</td>
+<td>past weather rebuilt from observations and a physics model (ERA5)</td>
+</tr>
+<tr>
+<td>NWP</td>
+<td>numerical weather prediction with a physics model</td>
+</tr>
+<tr>
+<td>Zero-shot</td>
+<td>using a pretrained model without training it on your data</td>
+</tr>
+<tr>
+<td>MOS / EMOS</td>
+<td>statistics on model output: bias correction / blending into a distribution</td>
+</tr>
+<tr>
+<td>CRPS</td>
+<td>error of a whole forecast distribution</td>
+</tr>
+<tr>
+<td>Calibration</td>
+<td>probabilities and intervals that match how often things really happen</td>
+</tr>
+<tr>
+<td>Holdout</td>
+<td>data kept aside and scored only once, at the end</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../methodology/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Methodology">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Methodology
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../reference/cli/" class="md-footer__link md-footer__link--next" aria-label="Next: Command line">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Command line
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Code under the MIT License · Weather data by Open-Meteo.com (CC BY 4.0)
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "content.action.edit", "search.highlight", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

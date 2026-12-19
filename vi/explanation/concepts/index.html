@@ -1,0 +1,1630 @@
+
+<!doctype html>
+<html lang="vi" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Dự báo thời tiết causal và benchmark mở các mô hình NWP, AI và ML cho Việt Nam">
+      
+      
+      
+        <link rel="canonical" href="https://yii-de.github.io/meteo-ml/vi/explanation/concepts/">
+      
+      
+        <link rel="prev" href="../methodology/">
+      
+      
+        <link rel="next" href="../../reference/cli/">
+      
+      
+        
+          <link rel="alternate" href="../../../explanation/concepts/" hreflang="en">
+        
+          <link rel="alternate" href="./" hreflang="vi">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Khái niệm cho người mới - meteo-ml</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#giai-thich-du-an-meteo-ml-danh-cho-nguoi-moi" class="md-skip">
+          Bỏ qua
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Đầu trang">
+    <a href="../../" title="meteo-ml" class="md-header__button md-logo" aria-label="meteo-ml" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            meteo-ml
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Khái niệm cho người mới
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Chọn ngôn ngữ">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../explanation/concepts/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="vi" class="md-select__link">
+              Tiếng Việt
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Tìm kiếm" placeholder="Tìm kiếm" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Tìm kiếm">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Xoá" aria-label="Xoá" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Yii-de/meteo-ml" title="Xem mã nguồn" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Yii-de/meteo-ml
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Trang chủ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bắt đầu
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../how-to/add-forecast-source/" class="md-tabs__link">
+          
+  
+  
+  Hướng dẫn
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../methodology/" class="md-tabs__link">
+          
+  
+  
+  Giải thích
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/cli/" class="md-tabs__link">
+          
+  
+  
+  Tra cứu
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Thanh điều hướng" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="meteo-ml" class="md-nav__button md-logo" aria-label="meteo-ml" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    meteo-ml
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Yii-de/meteo-ml" title="Xem mã nguồn" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Yii-de/meteo-ml
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trang chủ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bắt đầu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hướng dẫn
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hướng dẫn
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/add-forecast-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thêm nguồn dự báo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/contribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Đóng góp
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-to/deploy-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Triển khai demo công khai
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Giải thích
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Giải thích
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../methodology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phương pháp
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Khái niệm cho người mới
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Khái niệm cho người mới
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Mục lục">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Mục lục
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-du-an-tra-loi-cau-hoi-gi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Dự án trả lời câu hỏi gì?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-vi-sao-khong-uoc-chia-traintest-ngau-nhien" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Vì sao không được chia train/test ngẫu nhiên?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-lead-time-va-ngay-phat-hanh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Lead time và "ngày phát hành"
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-design-va-holdout-chi-uoc-thi-that-mot-lan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Design và Holdout: chỉ được "thi thật" một lần
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-persistence-va-climatology-hai-moc-toi-thieu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Persistence và Climatology: hai mốc tối thiểu
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-nwp-mo-hinh-ai-va-foundation-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. NWP, mô hình AI và foundation model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-su-that-e-cham-iem-era5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. "Sự thật" để chấm điểm: ERA5
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-nwp_mean-tham-chieu-chinh-cua-bo-tron" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. nwp_mean: tham chiếu chính của bộ trộn
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-bo-tron-blend-hoat-ong-the-nao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Bộ trộn (blend) hoạt động thế nào?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-cham-iem-du-bao-xac-suat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Chấm điểm dự báo xác suất
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-cham-iem-du-bao-mua" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Chấm điểm dự báo mưa
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-oc-bang-xep-hang-leaderboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Đọc bảng xếp hạng (leaderboard)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-tu-ien-nhanh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Từ điển nhanh
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tra cứu
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tra cứu
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dòng lệnh
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CONTRACTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract các module
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Giấy phép
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Mục lục">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Mục lục
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-du-an-tra-loi-cau-hoi-gi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Dự án trả lời câu hỏi gì?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-vi-sao-khong-uoc-chia-traintest-ngau-nhien" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Vì sao không được chia train/test ngẫu nhiên?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-lead-time-va-ngay-phat-hanh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Lead time và "ngày phát hành"
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-design-va-holdout-chi-uoc-thi-that-mot-lan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Design và Holdout: chỉ được "thi thật" một lần
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-persistence-va-climatology-hai-moc-toi-thieu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Persistence và Climatology: hai mốc tối thiểu
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-nwp-mo-hinh-ai-va-foundation-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. NWP, mô hình AI và foundation model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-su-that-e-cham-iem-era5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. "Sự thật" để chấm điểm: ERA5
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-nwp_mean-tham-chieu-chinh-cua-bo-tron" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. nwp_mean: tham chiếu chính của bộ trộn
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-bo-tron-blend-hoat-ong-the-nao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Bộ trộn (blend) hoạt động thế nào?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-cham-iem-du-bao-xac-suat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Chấm điểm dự báo xác suất
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-cham-iem-du-bao-mua" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Chấm điểm dự báo mưa
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-oc-bang-xep-hang-leaderboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Đọc bảng xếp hạng (leaderboard)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-tu-ien-nhanh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Từ điển nhanh
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Yii-de/meteo-ml/edit/main/docs/explanation/concepts.vi.md" title="Chỉnh sửa" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="giai-thich-du-an-meteo-ml-danh-cho-nguoi-moi">Giải thích dự án <code>meteo-ml</code> (dành cho người mới)<a class="headerlink" href="#giai-thich-du-an-meteo-ml-danh-cho-nguoi-moi" title="Permanent link">&para;</a></h1>
+<p>Tài liệu này giải thích bằng lời thường các khái niệm khí tượng và Machine Learning dùng trong repo. Bạn không cần
+biết trước về dự báo thời tiết; mỗi mục có ví dụ và chỉ ra module tương ứng. Thuật ngữ tiếng Anh được giữ nguyên
+trong ngoặc vì code và tài liệu khác dùng đúng tên đó.</p>
+<h2 id="0-du-an-tra-loi-cau-hoi-gi">0. Dự án trả lời câu hỏi gì?<a class="headerlink" href="#0-du-an-tra-loi-cau-hoi-gi" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Ở Việt Nam, nguồn dự báo thời tiết nào đáng tin nhất, và trộn các nguồn lại thì tốt hơn được bao nhiêu?</strong></p>
+</blockquote>
+<p>Với 4 thành phố (Hà Nội, Đà Nẵng, TP.HCM, Đà Lạt), mỗi ngày dự án dự báo cho 1 đến 5 ngày tới:</p>
+<ul>
+<li><strong>nhiệt độ trung bình ngày</strong> (°C), dưới dạng một phân phối (giá trị giữa và khoảng tin cậy);</li>
+<li><strong>xác suất có mưa</strong> (lượng mưa ngày &gt; 1 mm).</li>
+</ul>
+<p>Dự án có hai nhánh chạy song song:</p>
+<table>
+<thead>
+<tr>
+<th>Nhánh</th>
+<th>Ý tưởng</th>
+<th>Module</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ML trên ERA5</td>
+<td>tự học từ lịch sử thời tiết đã quan trắc (LightGBM, Ridge/Logistic)</td>
+<td><code>features</code>, <code>models</code>, <code>validation</code>, <code>pipeline</code></td>
+</tr>
+<tr>
+<td>Benchmark + bộ trộn</td>
+<td>chấm điểm các mô hình dự báo có sẵn trên thế giới, rồi trộn chúng</td>
+<td><code>nwp_archive</code>, <code>foundation</code>, <code>blend</code></td>
+</tr>
+</tbody>
+</table>
+<p>Nhánh thứ hai là hướng chính hiện nay (roadmap #39), vì một mô hình ML nhỏ học từ lịch sử một điểm khó thắng được
+các mô hình vật lý toàn cầu chạy trên siêu máy tính. Trộn và hiệu chỉnh chúng cho từng địa phương thì làm được, và
+có ích thật.</p>
+<h2 id="1-vi-sao-khong-uoc-chia-traintest-ngau-nhien">1. Vì sao không được chia train/test ngẫu nhiên?<a class="headerlink" href="#1-vi-sao-khong-uoc-chia-traintest-ngau-nhien" title="Permanent link">&para;</a></h2>
+<p>Dữ liệu thời tiết là <strong>chuỗi thời gian (time series)</strong>: hôm nay phụ thuộc chặt vào hôm qua. Nếu xáo trộn rồi chia
+ngẫu nhiên, mô hình sẽ được học từ ngày mai để đoán hôm nay. Kết quả trông rất tốt nhưng không dùng được ngoài đời.
+Lỗi này gọi là <strong>look-ahead bias</strong> (nhìn trộm tương lai).</p>
+<p>Vì vậy dự án dùng <strong>walk-forward validation</strong>: huấn luyện trên quá khứ, thử trên đoạn ngay sau đó, rồi trượt tới
+và lặp lại. Giữa đoạn train và đoạn test có một <strong>khoảng đệm (embargo) <code>gap &gt;= horizon</code></strong> để nhãn của hai đoạn không
+chồng lên nhau.</p>
+<h2 id="2-lead-time-va-ngay-phat-hanh">2. Lead time và "ngày phát hành"<a class="headerlink" href="#2-lead-time-va-ngay-phat-hanh" title="Permanent link">&para;</a></h2>
+<p>Một dự báo cho <strong>ngày mục tiêu D</strong>, làm trước <strong>N ngày</strong> (lead N), được phát hành vào cuối ngày <strong>D − N</strong>. Nó chỉ
+được dùng thông tin có tới lúc đó.</p>
+<p>Ví dụ: dự báo cho thứ Sáu với lead 3 được phát hành tối thứ Ba. Nó không được biết nhiệt độ thực tế của thứ Tư.</p>
+<p>Mọi feature và mọi nguồn dự báo đều có một <strong>test "tamper"</strong> (phá tương lai): sửa toàn bộ dữ liệu từ một ngày trở
+về sau thành giá trị vô lý, chạy lại, rồi kiểm tra các dự báo phát hành trước ngày đó <strong>không đổi</strong>. Nếu đổi tức là
+có rò rỉ tương lai. Xem <code>test_features_do_not_use_future_data</code> và <code>test_forecasts_do_not_use_data_after_the_issue_day</code>.</p>
+<h2 id="3-design-va-holdout-chi-uoc-thi-that-mot-lan">3. Design và Holdout: chỉ được "thi thật" một lần<a class="headerlink" href="#3-design-va-holdout-chi-uoc-thi-that-mot-lan" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Giai đoạn</th>
+<th>Dùng để</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Design</strong></td>
+<td>mọi lựa chọn: feature, mô hình, ngưỡng, cửa sổ train, phương pháp trộn</td>
+</tr>
+<tr>
+<td><strong>Holdout</strong></td>
+<td>chấm <strong>một lần duy nhất</strong>, với cấu hình đã đóng băng, sau khi cả 5 người đồng ý</td>
+</tr>
+</tbody>
+</table>
+<p>Giống như ôn bằng đề cương (Design) rồi mới đi thi (Holdout): nếu xem đề thi rồi sửa bài làm, điểm thi không còn ý
+nghĩa. Mỗi thử nghiệm ghi lại <strong>đã thử bao nhiêu cấu hình</strong>, kể cả cấu hình thất bại.</p>
+<ul>
+<li>Nhánh ERA5: Holdout bắt đầu từ <code>holdout_start = 2025-01-01</code> (#12).</li>
+<li>Nhánh bộ trộn: dự báo lưu trữ của nhiều mô hình chỉ có từ 2024, nên nhóm đang quyết định cho bộ trộn một Holdout
+  riêng từ 2026-01-01, chỉ áp dụng <strong>sau khi</strong> Holdout ERA5 đã chạy xong (#29).</li>
+</ul>
+<h2 id="4-persistence-va-climatology-hai-moc-toi-thieu">4. Persistence và Climatology: hai mốc tối thiểu<a class="headerlink" href="#4-persistence-va-climatology-hai-moc-toi-thieu" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Persistence</strong>: "ngày mai giống hôm nay". Đơn giản nhưng khó thắng ở lead 1 ngày với nhiệt độ.</li>
+<li><strong>Climatology</strong>: "ngày này các năm trước thường thế nào" (đường mùa trơn, chỉ học từ dữ liệu trước ngày phát hành).
+  Mô hình chỉ biết "mùa hè nóng, mùa đông lạnh" sẽ không thắng được Climatology.</li>
+<li><strong>Skill score &gt; 0</strong> nghĩa là thắng mốc đó. Mọi kết quả đều phải báo cáo so với <strong>cả hai</strong> mốc.</li>
+</ul>
+<h2 id="5-nwp-mo-hinh-ai-va-foundation-model">5. NWP, mô hình AI và foundation model<a class="headerlink" href="#5-nwp-mo-hinh-ai-va-foundation-model" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Loại</th>
+<th>Ví dụ</th>
+<th>Cách hoạt động</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>NWP vật lý</strong> (Numerical Weather Prediction)</td>
+<td>ECMWF IFS (châu Âu), GFS (Mỹ), ICON (Đức), JMA (Nhật), UKMO (Anh), GEM (Canada)</td>
+<td>giải các phương trình vật lý của khí quyển trên lưới toàn cầu bằng siêu máy tính</td>
+</tr>
+<tr>
+<td><strong>Mô hình AI thời tiết</strong></td>
+<td>ECMWF AIFS, GraphCast</td>
+<td>mạng nơ-ron học từ hàng chục năm dữ liệu tái phân tích; chạy nhanh hơn NWP rất nhiều</td>
+</tr>
+<tr>
+<td><strong>Foundation model chuỗi thời gian</strong></td>
+<td>Chronos-Bolt, TimesFM 2.5</td>
+<td>mô hình học trên hàng nghìn chuỗi số bất kỳ, dự báo "zero-shot" chỉ từ lịch sử của một điểm</td>
+</tr>
+</tbody>
+</table>
+<p>Dự án <strong>không chạy</strong> NWP hay mô hình AI. Nó đọc các dự báo đã được lưu lại theo từng lead từ Open-Meteo
+(<code>meteo.nwp_archive</code>), nên không cần GPU. Chronos-Bolt và TimesFM 2.5 thì chạy ngay trên CPU (<code>meteo.foundation</code>).</p>
+<p>Kết quả đến nay: các foundation model chỉ nhìn chuỗi lịch sử của một điểm nên kém các mô hình NWP ở hầu hết nơi
+(thí nghiệm <a href="https://github.com/Yii-de/meteo-ml/issues/52">#52</a>). Chúng chỉ có ích cho nhiệt độ ở TP.HCM, nơi nhiệt độ
+ít biến động; TimesFM 2.5 nhỉnh hơn Chronos-Bolt một chút ở nhiệt độ, nhưng không hơn ở mưa.</p>
+<h2 id="6-su-that-e-cham-iem-era5">6. "Sự thật" để chấm điểm: ERA5<a class="headerlink" href="#6-su-that-e-cham-iem-era5" title="Permanent link">&para;</a></h2>
+<p><strong>ERA5</strong> là dữ liệu <strong>tái phân tích (reanalysis)</strong> của Copernicus/ECMWF: kết hợp mọi quan trắc có được với một mô
+hình vật lý để dựng lại thời tiết quá khứ trên lưới đều (~9–25 km), không bị thiếu ngày. Dự án cố định nguồn
+<code>era5_seamless</code> để chuỗi không bị đổi nguồn giữa chừng.</p>
+<p>Giới hạn: ERA5 đã được làm mượt nên có thể lệch so với trạm đo tại một điểm. Issue #30 kiểm tra ERA5 với các trạm
+NOAA GHCN (Nội Bài, Tân Sơn Hòa, Đà Nẵng).</p>
+<h2 id="7-nwp_mean-tham-chieu-chinh-cua-bo-tron">7. <code>nwp_mean</code>: tham chiếu chính của bộ trộn<a class="headerlink" href="#7-nwp_mean-tham-chieu-chinh-cua-bo-tron" title="Permanent link">&para;</a></h2>
+<p><code>nwp_mean</code> là <strong>trung bình đều các mô hình NWP/AI</strong> có dự báo hôm đó. Đây là thứ bất kỳ ai cũng có miễn phí (các app
+thời tiết đều làm gần như vậy). Vì thế câu hỏi đúng cho bộ trộn không phải "có thắng Persistence không" (thắng rất dễ)
+mà là <strong>"có tốt hơn <code>nwp_mean</code> không"</strong>.</p>
+<p>So sánh chỉ công bằng khi <strong>trên cùng các ngày</strong>: một mô hình chỉ có 135 ngày dữ liệu có thể trông rất tốt chỉ vì
+135 ngày đó dễ đoán. Vì vậy skill so với <code>nwp_mean</code> luôn được tính trên đúng các ngày mà nguồn đó có dự báo.</p>
+<h2 id="8-bo-tron-blend-hoat-ong-the-nao">8. Bộ trộn (blend) hoạt động thế nào?<a class="headerlink" href="#8-bo-tron-blend-hoat-ong-the-nao" title="Permanent link">&para;</a></h2>
+<p><strong>Bước 1: sửa sai lệch (bias correction).</strong> Mỗi mô hình lệch có hệ thống ở từng nơi. Ví dụ ở Hà Nội, GFS thường báo
+nóng hơn ERA5 khoảng 1 °C. Chỉ trừ đi độ lệch trung bình gần đây đã cải thiện đáng kể. Ngành khí tượng gọi kỹ thuật
+này là <strong>MOS</strong> (Model Output Statistics).</p>
+<p><strong>Bước 2: trộn có trọng số, ra một phân phối (EMOS).</strong> EMOS (Ensemble Model Output Statistics, Gneiting và cộng sự,
+2005) dự báo nhiệt độ là một <strong>phân phối chuẩn (Gaussian)</strong>:</p>
+<ul>
+<li><strong>giá trị giữa</strong> μ = tổ hợp tuyến tính của các mô hình, Persistence và Climatology. Mô hình nào hay đúng ở nơi đó thì
+  được trọng số lớn hơn;</li>
+<li><strong>độ rộng</strong> σ tăng khi các mô hình <strong>bất đồng</strong> với nhau: các mô hình càng cãi nhau thì càng không chắc chắn.</li>
+</ul>
+<p>Tham số được học bằng cách làm nhỏ nhất <strong>CRPS</strong> (mục 9) trên <strong>180 ngày gần nhất</strong> (cửa sổ cuộn): độ lệch của mô
+hình đổi theo mùa, nên dữ liệu gần đây đáng tin hơn. Cứ 30 ngày học lại một lần.</p>
+<p><strong>Bước 3: hiệu chỉnh độ rộng.</strong> Khi học trên chính các ngày train, EMOS thấy sai số của mình nhỏ hơn thực tế, nên
+khoảng tin cậy quá hẹp (khoảng 80% chỉ chứa ~70% số ngày). Bộ trộn đo xem các dự báo <strong>trước đó</strong> của chính nó (chỉ
+những ngày đã có quan trắc tại lúc phát hành) sai lớn hơn bao nhiêu lần so với σ, rồi giãn σ đúng chừng đó
+(<code>spread_factor</code>). Sau bước này, khoảng 80% chứa 77–83% số ngày ở cả 4 thành phố và 5 lead.</p>
+<p><strong>Mưa:</strong> hồi quy logistic trên lượng mưa của các mô hình, <strong>tỷ lệ mô hình báo mưa</strong>, Persistence và tần suất mưa theo
+mùa. Kết quả là một xác suất mưa.</p>
+<h2 id="9-cham-iem-du-bao-xac-suat">9. Chấm điểm dự báo xác suất<a class="headerlink" href="#9-cham-iem-du-bao-xac-suat" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>CRPS</strong> (Continuous Ranked Probability Score): sai số của <strong>cả phân phối</strong> so với giá trị thật, cùng đơn vị °C.
+  Với một dự báo chỉ có một con số, CRPS đúng bằng sai số tuyệt đối (MAE). Một phân phối tốt vừa phải <strong>đúng chỗ</strong>
+  vừa phải <strong>hẹp vừa đủ</strong>: rộng quá thì vô dụng, hẹp quá thì hay sai.</li>
+<li><strong><code>crps_skill</code></strong> = 1 − CRPS / CRPS(<code>nwp_mean</code>). Bằng +0,30 nghĩa là sai số nhỏ hơn <code>nwp_mean</code> 30%.</li>
+<li><strong><code>cover80</code></strong>: tỷ lệ ngày mà nhiệt độ thật nằm trong <strong>khoảng 80%</strong> của bộ trộn. Dự báo được hiệu chỉnh tốt
+  (calibrated) thì <code>cover80</code> ≈ 0,80. Nhỏ hơn là quá tự tin, lớn hơn là quá dè dặt.</li>
+</ul>
+<h2 id="10-cham-iem-du-bao-mua">10. Chấm điểm dự báo mưa<a class="headerlink" href="#10-cham-iem-du-bao-mua" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Brier score</strong>: trung bình bình phương của (xác suất dự báo − 0 hoặc 1). Càng nhỏ càng tốt. Báo 70% mà có mưa thì
+  phạt (1 − 0,7)² = 0,09.</li>
+<li><strong><code>bss</code></strong> (Brier skill score) = 1 − Brier / Brier(<code>nwp_mean</code>); <strong><code>bss_vs_clim</code></strong> là bản so với Climatology.</li>
+<li><strong>CSI</strong> (Critical Success Index) = <span class="arithmatex">\(\frac{TP}{TP + FP + FN}\)</span>: chuẩn ngành khí tượng khi mưa là sự kiện hiếm, vì bỏ
+  qua những ngày nắng đoán đúng (TN) quá dễ.</li>
+<li><strong>Cost-Loss Economic Value</strong>: dùng xác suất mưa của mô hình để quyết định (ví dụ có che hàng hay không) thì tiết
+  kiệm được bao nhiêu so với chỉ nhìn khí hậu.</li>
+</ul>
+<h2 id="11-oc-bang-xep-hang-leaderboard">11. Đọc bảng xếp hạng (leaderboard)<a class="headerlink" href="#11-oc-bang-xep-hang-leaderboard" title="Permanent link">&para;</a></h2>
+<p><code>python -m meteo.blend --all</code> ghi <code>results/blend_leaderboard_design.csv</code>: một dòng cho mỗi (thành phố, lead, nguồn).</p>
+<table>
+<thead>
+<tr>
+<th>Cột</th>
+<th>Ý nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rank</code></td>
+<td>hạng theo <code>crps_skill</code> trong cùng thành phố và lead (1 = tốt nhất)</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>số ngày được chấm; nguồn có <code>n</code> nhỏ thì kết luận yếu hơn</td>
+</tr>
+<tr>
+<td><code>crps_skill</code>, <code>bss</code></td>
+<td>skill so với <code>nwp_mean</code> trên cùng ngày (dương là tốt hơn)</td>
+</tr>
+<tr>
+<td><code>mae</code>, <code>rmse</code>, <code>bias</code></td>
+<td>sai số nhiệt độ (°C); <code>bias</code> &gt; 0 là báo nóng hơn thực tế</td>
+</tr>
+<tr>
+<td><code>crps</code>, <code>cover80</code>, <code>brier</code>, <code>bss_vs_clim</code></td>
+<td>xem mục 9 và 10</td>
+</tr>
+</tbody>
+</table>
+<p>Kết quả mới nhất nằm trong <a href="https://github.com/Yii-de/meteo-ml/blob/main/README.vi.md">README</a> và PR #40.</p>
+<h2 id="12-tu-ien-nhanh">12. Từ điển nhanh<a class="headerlink" href="#12-tu-ien-nhanh" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Thuật ngữ</th>
+<th>Nghĩa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lead time</td>
+<td>dự báo làm trước bao nhiêu ngày</td>
+</tr>
+<tr>
+<td>Look-ahead bias</td>
+<td>vô tình dùng thông tin tương lai khi huấn luyện hoặc đánh giá</td>
+</tr>
+<tr>
+<td>Walk-forward</td>
+<td>train trên quá khứ, test trên đoạn kế tiếp, trượt dần theo thời gian</td>
+</tr>
+<tr>
+<td>Reanalysis</td>
+<td>dữ liệu quá khứ dựng lại từ quan trắc + mô hình vật lý (ERA5)</td>
+</tr>
+<tr>
+<td>NWP</td>
+<td>dự báo số trị bằng mô hình vật lý</td>
+</tr>
+<tr>
+<td>Zero-shot</td>
+<td>dùng mô hình có sẵn, không huấn luyện thêm trên dữ liệu của mình</td>
+</tr>
+<tr>
+<td>MOS / EMOS</td>
+<td>thống kê hậu xử lý đầu ra mô hình: sửa sai lệch / trộn thành phân phối</td>
+</tr>
+<tr>
+<td>CRPS</td>
+<td>sai số của cả phân phối dự báo</td>
+</tr>
+<tr>
+<td>Calibration</td>
+<td>xác suất và khoảng tin cậy nói đúng tần suất xảy ra thật</td>
+</tr>
+<tr>
+<td>Holdout</td>
+<td>dữ liệu để dành, chỉ chấm một lần ở cuối</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Trở lại mục lục
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Chân trang" >
+        
+          
+          <a href="../methodology/" class="md-footer__link md-footer__link--prev" aria-label="Trước: Phương pháp">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Trước
+              </span>
+              <div class="md-ellipsis">
+                Phương pháp
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../reference/cli/" class="md-footer__link md-footer__link--next" aria-label="Sau: Dòng lệnh">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Sau
+              </span>
+              <div class="md-ellipsis">
+                Dòng lệnh
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Code under the MIT License · Weather data by Open-Meteo.com (CC BY 4.0)
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "content.action.edit", "search.highlight", "search.suggest"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u0110\u00e3 sao ch\u00e9p", "clipboard.copy": "Sao ch\u00e9p v\u00e0o b\u1ed9 nh\u1edb t\u1ea1m", "search.result.more.one": "1 t\u1eeb kh\u00e1c trong trang", "search.result.more.other": "# t\u1eeb kh\u00e1c trong trang", "search.result.none": "Kh\u00f4ng t\u00ecm th\u1ea5y t\u00e0i li\u1ec7u li\u00ean quan", "search.result.one": "1 t\u00e0i li\u1ec7u li\u00ean quan", "search.result.other": "# t\u00e0i li\u1ec7u li\u00ean quan", "search.result.placeholder": "Nh\u1eadp \u0111\u1ec3 b\u1eaft \u0111\u1ea7u t\u00ecm ki\u1ebfm", "search.result.term.missing": "Kh\u00f4ng", "select.version": "Ch\u1ecdn phi\u00ean b\u1ea3n"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
