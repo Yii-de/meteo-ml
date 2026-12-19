@@ -52,7 +52,7 @@ issue day.
 |---|---|---|
 | Physics-based NWP | ECMWF IFS, NOAA GFS, DWD ICON, JMA GSM, UK Met Office, Canada GEM | national weather services, read through Open-Meteo |
 | AI weather models | ECMWF AIFS, GraphCast (GFS) | ECMWF and NOAA, read through Open-Meteo |
-| Time-series foundation model | Chronos-Bolt | run here on CPU, zero-shot |
+| Time-series foundation models | Chronos-Bolt, TimesFM 2.5 | run here on CPU, zero-shot |
 
 ## The multi-model blend
 

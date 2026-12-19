@@ -26,7 +26,7 @@ file `*_meta.json` (cấu hình, các fold, commit git) vào `results/`. Giai đ
 
 ```bash
 python -m meteo.nwp_archive --all                      # dự báo NWP / AI lưu trữ theo lead, cache trong data/
-pip install -e ".[foundation]"                         # tùy chọn: PyTorch + Chronos-Bolt, CPU là đủ
+pip install -e ".[foundation]"                         # tùy chọn: PyTorch, Chronos-Bolt và TimesFM; CPU là đủ
 python -m meteo.blend --city hanoi --horizon 1         # một thành phố, một lead
 python -m meteo.blend --all --foundation               # bảng xếp hạng -> results/blend_leaderboard_design.csv
 ```
