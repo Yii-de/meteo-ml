@@ -135,6 +135,19 @@ với trạm đô thị/sân bay (phù hợp đặc trưng trung bình ô lướ
 `blend` vẫn vượt `nwp_mean` (`crps_skill = +0,028`, CRPS 0,911 so với 0,937 °C) và cả hai baseline
 (`persistence` −0,813 / 1,698 °C, `climatology` −1,460 / 2,304 °C), nhưng lùi từ hạng 1
 (`crps_skill = +0,513` theo ERA5) xuống hạng 3 sau `graphcast` (hạng 1, `+0,155`) và `icon` (hạng 2,
-`+0,052`) vì `blend` và `ecmwf_ifs` (hạng 7, −0,229) được hiệu chỉnh theo nền ERA5 mát hơn.
+`+0,052`): bộ trộn được fit theo nền ERA5 mát hơn, còn `ecmwf_ifs` (hạng 7, −0,229) đến từ chính hệ thống IFS tạo ra
+ERA5, nên cả hai mang theo độ lệch mát của nó.
+
+Chấm lại theo cách này (`python -m meteo.stations --with-blend`, `h = 1`, khoảng 1.085 ngày chung mỗi thành phố) cho:
+
+| Thành phố | `blend` theo ERA5 | `blend` theo trạm | Nguồn tốt nhất theo trạm |
+|---|---|---|---|
+| Hà Nội | hạng 1, +0,513 | hạng 3, +0,028 | `graphcast`, +0,155 |
+| Đà Nẵng | hạng 1, +0,543 | hạng 1, +0,403 | `blend` |
+| TP.HCM | hạng 1, +0,679 | hạng 7, −0,342 | `ukmo`, +0,168 (hạng 11 theo ERA5) |
+
+Ở TP.HCM, bộ trộn thua trung bình NWP thô khi lấy trạm làm sự thật: độ lệch −1,13 °C của ERA5 ở đây lớn nhất trong ba
+thành phố, và bộ trộn học theo ERA5 nên học luôn độ lệch đó. Vì vậy điểm của bộ trộn là skill dự báo ERA5; muốn nói về
+skill tại trạm thì cần một bộ trộn được train theo trạm.
 
 Xem [Thêm nguồn dự báo](../how-to/add-forecast-source.md) để đưa một mô hình lên bảng xếp hạng.
