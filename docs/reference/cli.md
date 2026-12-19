@@ -50,4 +50,5 @@ Walk-forward run of every model on the Design period; prints the summary table a
 | `--foundation` | also blend every foundation model: Chronos-Bolt and TimesFM 2.5 (needs the `[foundation]` extra) |
 | `--foundation-model NAME` | blend only this foundation model, `chronos` or `timesfm` (repeatable); implies `--foundation` |
 | `--train-min DAYS`, `--window DAYS` | override `blend.train_min` and `blend.window` from `config.yaml` |
+| `--rain-calibration {isotonic,platt}`, `--rain-feature {wet5,season}` | calibrate the rain probability on the tail of each training window, add a rain feature (repeatable); off by default (#54) |
 | `--include-holdout` | **one-off holdout run only** |
