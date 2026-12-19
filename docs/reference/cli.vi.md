@@ -50,4 +50,5 @@ Chạy walk-forward mọi mô hình trên giai đoạn Design; in bảng tổng 
 | `--foundation` | trộn thêm mọi foundation model: Chronos-Bolt và TimesFM 2.5 (cần extra `[foundation]`) |
 | `--foundation-model NAME` | chỉ trộn foundation model này, `chronos` hoặc `timesfm` (lặp lại được); tự bật `--foundation` |
 | `--train-min DAYS`, `--window DAYS` | ghi đè `blend.train_min` và `blend.window` trong `config.yaml` |
+| `--rain-calibration {isotonic,platt}`, `--rain-feature {wet5,season}` | hiệu chỉnh xác suất mưa trên phần đuôi của mỗi cửa sổ train, thêm feature mưa (lặp lại được); mặc định tắt (#54) |
 | `--include-holdout` | **chỉ dùng cho lần chạy Holdout duy nhất** |
