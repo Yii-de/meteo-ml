@@ -12,7 +12,7 @@ def synthetic_weather(n: int = 450, freq: str = "D", seed: int = 0) -> pd.DataFr
     """Create a synthetic weather DataFrame matching `WEATHER_COLUMNS`."""
     rng = np.random.default_rng(seed)
     idx = pd.date_range("2022-01-01", periods=n, freq=freq, tz="UTC")
-    doy = idx.dayofyear.to_numpy()
+    doy = idx.day_of_year.to_numpy()
 
     seasonal = 25.0 + 6.0 * np.sin(2 * np.pi * doy / 365.25)
     temp = seasonal + rng.normal(0, 1.5, n)
