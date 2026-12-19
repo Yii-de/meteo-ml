@@ -10,7 +10,7 @@ forecast is.
   the raw mean of public NWP models, the forecast anyone can already get for free.
 - **Open benchmark** (in progress, roadmap [#39](https://github.com/Yii-de/meteo-ml/issues/39)): physics-based NWP
   (ECMWF IFS, GFS, ICON, ...), AI weather models (ECMWF AIFS, GraphCast) and time-series foundation models
-  (Chronos-Bolt) scored on the same days, and blended into one probabilistic forecast.
+  (Chronos-Bolt, TimesFM 2.5) scored on the same days, and blended into one probabilistic forecast.
 
 | Where to go | |
 |---|---|

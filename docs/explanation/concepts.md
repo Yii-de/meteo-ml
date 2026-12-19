@@ -69,13 +69,14 @@ answers, the grade means nothing. Each experiment records **how many configurati
 |---|---|---|
 | **Physics-based NWP** (numerical weather prediction) | ECMWF IFS (Europe), GFS (US), ICON (Germany), JMA (Japan), UKMO (UK), GEM (Canada) | solves the physical equations of the atmosphere on a global grid on supercomputers |
 | **AI weather models** | ECMWF AIFS, GraphCast | neural networks trained on decades of reanalysis; much faster to run than NWP |
-| **Time-series foundation models** | Chronos-Bolt | trained on thousands of arbitrary series; forecasts "zero-shot" from one place's history alone |
+| **Time-series foundation models** | Chronos-Bolt, TimesFM 2.5 | trained on thousands of arbitrary series; forecasts "zero-shot" from one place's history alone |
 
 The project **does not run** NWP or AI weather models. It reads their archived forecasts, per lead, from Open-Meteo
-(`meteo.nwp_archive`), so no GPU is needed. Chronos-Bolt runs here on a CPU (`meteo.foundation`).
+(`meteo.nwp_archive`), so no GPU is needed. Chronos-Bolt and TimesFM 2.5 run here on a CPU (`meteo.foundation`).
 
-So far: Chronos-Bolt only sees one place's history and is worse than the NWP models almost everywhere. For
-temperature it only helps in Ho Chi Minh City, where temperature varies little.
+So far: the foundation models only see one place's history and are worse than the NWP models almost everywhere
+(experiment [#52](https://github.com/Yii-de/meteo-ml/issues/52)). For temperature they only help in Ho Chi Minh City,
+where temperature varies little; TimesFM 2.5 is slightly better than Chronos-Bolt for temperature, not for rain.
 
 ## 6. The truth used for scoring: ERA5
 

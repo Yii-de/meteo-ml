@@ -9,7 +9,8 @@ dự báo tốt đến đâu.
 - **Tham chiếu trung thực.** Mọi mô hình đều so với Persistence và Climatology; bộ trộn nhiều mô hình còn so với
   trung bình thô của các mô hình NWP công khai, thứ mà ai cũng có miễn phí.
 - **Benchmark mở** (đang làm, roadmap [#39](https://github.com/Yii-de/meteo-ml/issues/39)): NWP vật lý (ECMWF IFS,
-  GFS, ICON, ...), mô hình AI thời tiết (ECMWF AIFS, GraphCast) và foundation model chuỗi thời gian (Chronos-Bolt)
+  GFS, ICON, ...), mô hình AI thời tiết (ECMWF AIFS, GraphCast) và foundation model chuỗi thời gian (Chronos-Bolt,
+  TimesFM 2.5)
   được chấm trên cùng các ngày, rồi trộn thành một dự báo xác suất.
 
 | Bạn muốn | Đọc |

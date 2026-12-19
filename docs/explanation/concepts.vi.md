@@ -72,13 +72,14 @@ nghĩa. Mỗi thử nghiệm ghi lại **đã thử bao nhiêu cấu hình**, k�
 |---|---|---|
 | **NWP vật lý** (Numerical Weather Prediction) | ECMWF IFS (châu Âu), GFS (Mỹ), ICON (Đức), JMA (Nhật), UKMO (Anh), GEM (Canada) | giải các phương trình vật lý của khí quyển trên lưới toàn cầu bằng siêu máy tính |
 | **Mô hình AI thời tiết** | ECMWF AIFS, GraphCast | mạng nơ-ron học từ hàng chục năm dữ liệu tái phân tích; chạy nhanh hơn NWP rất nhiều |
-| **Foundation model chuỗi thời gian** | Chronos-Bolt | mô hình học trên hàng nghìn chuỗi số bất kỳ, dự báo "zero-shot" chỉ từ lịch sử của một điểm |
+| **Foundation model chuỗi thời gian** | Chronos-Bolt, TimesFM 2.5 | mô hình học trên hàng nghìn chuỗi số bất kỳ, dự báo "zero-shot" chỉ từ lịch sử của một điểm |
 
 Dự án **không chạy** NWP hay mô hình AI. Nó đọc các dự báo đã được lưu lại theo từng lead từ Open-Meteo
-(`meteo.nwp_archive`), nên không cần GPU. Chronos-Bolt thì chạy ngay trên CPU (`meteo.foundation`).
+(`meteo.nwp_archive`), nên không cần GPU. Chronos-Bolt và TimesFM 2.5 thì chạy ngay trên CPU (`meteo.foundation`).
 
-Kết quả đến nay: Chronos-Bolt chỉ nhìn chuỗi lịch sử của một điểm nên kém các mô hình NWP ở hầu hết nơi. Nó chỉ có
-ích cho nhiệt độ ở TP.HCM, nơi nhiệt độ ít biến động.
+Kết quả đến nay: các foundation model chỉ nhìn chuỗi lịch sử của một điểm nên kém các mô hình NWP ở hầu hết nơi
+(thí nghiệm [#52](https://github.com/Yii-de/meteo-ml/issues/52)). Chúng chỉ có ích cho nhiệt độ ở TP.HCM, nơi nhiệt độ
+ít biến động; TimesFM 2.5 nhỉnh hơn Chronos-Bolt một chút ở nhiệt độ, nhưng không hơn ở mưa.
 
 ## 6. "Sự thật" để chấm điểm: ERA5
 

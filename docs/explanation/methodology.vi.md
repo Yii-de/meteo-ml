@@ -50,7 +50,7 @@ foundation model zero-shot nhận context kết thúc ở `D - N`. Mỗi nguồn
 |---|---|---|
 | NWP vật lý | ECMWF IFS, NOAA GFS, DWD ICON, JMA GSM, UK Met Office, Canada GEM | cơ quan khí tượng các nước, đọc qua Open-Meteo |
 | Mô hình AI thời tiết | ECMWF AIFS, GraphCast (GFS) | ECMWF và NOAA, đọc qua Open-Meteo |
-| Foundation model chuỗi thời gian | Chronos-Bolt | chạy tại đây trên CPU, zero-shot |
+| Foundation model chuỗi thời gian | Chronos-Bolt, TimesFM 2.5 | chạy tại đây trên CPU, zero-shot |
 
 ## Bộ trộn nhiều mô hình
 

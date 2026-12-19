@@ -26,7 +26,7 @@ predictions and a `*_meta.json` file (config, folds, git commit) to `results/`. 
 
 ```bash
 python -m meteo.nwp_archive --all                      # archived NWP / AI forecasts by lead, cached in data/
-pip install -e ".[foundation]"                         # optional: PyTorch + Chronos-Bolt, CPU is enough
+pip install -e ".[foundation]"                         # optional: PyTorch, Chronos-Bolt and TimesFM; CPU is enough
 python -m meteo.blend --city hanoi --horizon 1         # one city and lead
 python -m meteo.blend --all --foundation               # leaderboard -> results/blend_leaderboard_design.csv
 ```
