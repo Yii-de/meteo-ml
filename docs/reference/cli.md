@@ -52,3 +52,12 @@ Walk-forward run of every model on the Design period; prints the summary table a
 | `--train-min DAYS`, `--window DAYS` | override `blend.train_min` and `blend.window` from `config.yaml` |
 | `--rain-calibration {isotonic,platt}`, `--rain-feature {wet5,season}` | calibrate the rain probability on the tail of each training window, add a rain feature (repeatable); off by default (#54) |
 | `--include-holdout` | **one-off holdout run only** |
+
+### `python -m meteo.stations`
+
+Compares ERA5 daily mean temperature with the NOAA GHCN-Daily stations of Hanoi (Noi Bai), Da Nang and Ho Chi Minh City
+(Tan Son Hoa) on the Design period, overall and by season. Station files are cached in `data/ghcn_{station}.parquet`.
+
+| Option | Meaning |
+|---|---|
+| `--with-blend` | also re-score the `h = 1` temperature leaderboard with the station as the truth and compare the ranks |
